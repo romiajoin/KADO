@@ -91,19 +91,19 @@
 
   <div class="top-bar" id="topBar">
   <div class="visitor-banner" id="visitorBanner" data-nosnippet style="visibility:hidden;">
-    已經有 <span id="visitorCount">⋯</span> 人來找過抽卡機
+    <span class="vb-pre">已經有 </span><span id="visitorCount">⋯</span><span class="vb-post"> 人來找過抽卡機</span>
   </div>
   <header>
     <div class="logo">
-      <img class="logo-icon" src="images/logo.svg" width="216" height="64" alt="" />
+      <picture><source media="(min-width: 992px)" srcset="images/logo-stacked.svg" /><img class="logo-icon" src="images/logo.svg" width="216" height="64" alt="" /></picture>
       <h1 class="visually-hidden">KADO！<span>抽卡機在哪</span></h1>
     </div>
     <div class="header-right" data-nosnippet>
       <div class="header-info" id="lastUpdated"></div>
       <div class="header-divider"></div>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="report-link" target="_blank" rel="noopener">回報表單</a>
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="report-link" target="_blank" rel="noopener"><svg class="rail-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M349-250h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z"/></svg><span>回報表單</span></a>
       <div class="header-divider"></div>
-      <a href="#" class="changelog-link" id="changelogLinkDesktop">關於 KADO</a>
+      <a href="#" class="changelog-link" id="changelogLinkDesktop"><svg class="rail-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/></svg><span>關於 KADO</span></a>
       <div class="view-toggle">
         <button class="view-btn" id="btnGrid" onclick="setView('grid'); window.syncSearchUrl && window.syncSearchUrl();" aria-label="切換到列表檢視">
         <svg class="grid-icon-outline" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M215.74-528Q186-528 165-549.5 144-571 144-600v-144q0-29.7 21.18-50.85Q186.35-816 216.09-816h144.17Q390-816 411-794.85q21 21.15 21 50.85v144q0 29-21.18 50.5-21.17 21.5-50.91 21.5H215.74Zm0 384Q186-144 165-165.18q-21-21.17-21-50.91v-144.17Q144-390 165.18-411q21.17-21 50.91-21h144.17Q390-432 411-410.82q21 21.17 21 50.91v144.17Q432-186 410.82-165q-21.17 21-50.91 21H215.74ZM600-528q-29 0-50.5-21.5T528-600v-144q0-29.7 21.5-50.85Q571-816 600-816h144q29.7 0 50.85 21.15Q816-773.7 816-744v144q0 29-21.15 50.5T744-528H600Zm0 384q-29 0-50.5-21.18-21.5-21.17-21.5-50.91v-144.17Q528-390 549.5-411q21.5-21 50.5-21h144q29.7 0 50.85 21.18Q816-389.65 816-359.91v144.17Q816-186 794.85-165 773.7-144 744-144H600ZM216-600h144v-144H216v144Zm384 0h144v-144H600v144Zm0 384h144v-144H600v144Zm-384 0h144v-144H216v144Zm384-384Zm0 240Zm-240 0Zm0-240Z"/></svg>
@@ -130,18 +130,32 @@
       <input type="text" id="searchInputMobile" placeholder="搜尋 作品、縣市、場地..." />
       <button class="search-clear-btn" id="clearSearchMobile" aria-label="清除搜尋"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg></button>
     </div>
-    <div class="count-badge"><strong id="countBadge">0</strong> 個地點</div>
+    <div class="count-badge"><strong id="countBadge">0</strong> 筆</div>
   </div>
 
   <div class="filter-bar" id="filterBar"></div>
   </div>
   <!-- /#topBar -->
 
-  <!-- FAB 必須是 body 直接子元素，不能放進 #topBar：will-change:transform 坑，詳見 CLAUDE.md「FAB：首頁 ⇄ 行事曆頁互通」 -->
-  <a href="/events" class="events-link" id="eventsLink" aria-label="活動情報">
-    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-397 59 45q11 8 21.5.5T567-372l-23-73 64-51q10-8 6-20t-17-12h-75.73L497-601q-4-13-17-13t-17 13l-23.94 73h-75.65Q350-528 346-516t6 20l64 51-23 73q-4 13 6.5 20.5t21.5-.5l59-45ZM168-192q-29.7 0-50.85-21.11Q96-234.22 96-263.86v-121.26q0-9.88 6.43-17.26 6.43-7.39 16.53-9.24Q141-419 154.5-437.5T168-480q0-24-13.5-42.5t-35.54-25.85q-10.1-1.84-16.53-9.19Q96-564.89 96-575v-121.19q0-29.62 21.15-50.71Q138.3-768 168-768h624q29.7 0 50.85 21.11Q864-725.78 864-696.14v121.26q0 9.88-6.43 17.26-6.43 7.39-16.53 9.24Q819-541 805.5-522.5T792-480q0 24 13.5 42.5t35.54 25.85q10.1 1.84 16.53 9.19Q864-395.11 864-385v121.19q0 29.62-21.15 50.71Q821.7-192 792-192H168Z"/></svg>
-    <span class="events-label">活動情報</span>
-  </a>
+  <!-- 主導覽（機台｜活動）：手機＝底部分頁列，桌機＝左側圖示欄；必須是 body 直接子元素（理由同原 FAB，見 CLAUDE.md「主導覽」） -->
+  <nav class="app-nav" aria-label="主要頁面">
+    <a href="/" class="app-nav-item" aria-current="page">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path class="ic-o" d="m610-409 29-105q2-9-1-18t-11-14l-90-62q-6-5-13.34-2.12T514-599l-29 105q-2 9 1 18t11 14l90 62q6 5 13.34 2.12T610-409ZM195-160l-66-27q-32.17-14.03-43.58-48.01Q74-269 92-302l103-245v387Zm142 58q-33.83 0-57.91-24Q255-150 255-184v-313l137 368q3 8 6.5 14t9.5 13h-71Zm183-25q-23 8-45.93-2.2Q451.14-139.41 443-162L251-684q-8-23 2.44-45.88Q263.88-752.75 287-761l319-115q23-8 46.5 2t31.5 33l193 521q8 23-2.2 45.87Q864.59-251.25 842-243L520-127Zm-20-57 318-116-191-519-318 115 191 520Zm64-318Z"/><path class="ic-f" d="m610-409 29-105q2-9-1-18t-11-14l-90-62q-6-5-13.5-2t-9.5 11l-29 105q-2 9 1 18t11 14l90 62q6 5 13.5 2t9.5-11ZM195-160l-66-27q-32-14-43.5-48t6.5-67l103-245v387Zm142 58q-34 0-58-24t-24-58v-313l137 368q3 8 6.5 14t9.5 13h-71Zm183-25q-23 8-46-2t-31-33L251-684q-8-23 2.5-46t33.5-31l319-115q23-8 46.5 2t31.5 33l193 521q8 23-2 46t-33 31L520-127Z"/></svg>
+      <span>機台</span>
+    </a>
+    <a href="/events" class="app-nav-item" id="eventsLink">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path class="ic-o" d="m480-399 66 52q9 7 18 .5t6-17.5l-26-82 66-55q8-7 5-17t-14-10h-79l-28-81q-4-10-14-10t-14 10l-28 81h-79q-11 0-14 10t5 17l66 55-26 82q-3 11 6 17.5t18-.5l66-52ZM140-160q-25 0-42.5-17.5T80-220v-132q0-10 5.5-17.5T100-380q31-11 48.5-39.5T166-480q0-31-17.5-60T100-580q-9-3-14.5-10.5T80-608v-132q0-25 17.5-42.5T140-800h680q25 0 42.5 17.5T880-740v132q0 10-5.5 17.5T860-580q-31 11-48.5 40T794-480q0 32 17.5 60.5T860-380q9 3 14.5 10.5T880-352v132q0 25-17.5 42.5T820-160H140Zm0-60h680v-109q-38-26-62-65t-24-86q0-47 24-86t62-65v-109H140v109q39 26 62.5 65t23.5 86q0 47-23.5 86T140-329v109Zm340-260Z"/><path class="ic-f" d="m480-399 66 52q9 7 18 .5t6-17.5l-26-82 66-55q8-7 5-17t-14-10h-79l-28-81q-4-10-14-10t-14 10l-28 81h-79q-11 0-14 10t5 17l66 55-26 82q-3 11 6 17.5t18-.5l66-52ZM140-160q-25 0-42.5-17.5T80-220v-132q0-10 5.5-17.5T100-380q31-11 48.5-39.5T166-480q0-31-17.5-60T100-580q-9-3-14.5-10.5T80-608v-132q0-25 17.5-42.5T140-800h680q25 0 42.5 17.5T880-740v132q0 10-5.5 17.5T860-580q-31 11-48.5 40T794-480q0 32 17.5 60.5T860-380q9 3 14.5 10.5T880-352v132q0 25-17.5 42.5T820-160H140Z"/></svg>
+      <span>活動</span>
+    </a>
+    <a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="app-nav-item app-nav-extra report-link" target="_blank" rel="noopener">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M349-250h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z"/></svg>
+      <span>回報表單</span>
+    </a>
+    <a href="#" class="app-nav-item app-nav-extra changelog-link" id="changelogLinkMobile">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/></svg>
+      <span>關於 KADO</span>
+    </a>
+  </nav>
 
 
   <div class="filter-sheet-overlay" id="filterSheetOverlay">
@@ -174,10 +188,6 @@
       <div class="ptr-indicator" id="ptrIndicator"><div class="ptr-spinner"></div></div>
       <div class="last-updated-list-row" data-nosnippet>
         <div class="last-updated-list" id="listLastUpdated"></div>
-        <div class="header-divider"></div>
-        <a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="report-link" target="_blank" rel="noopener">回報表單</a>
-        <div class="header-divider"></div>
-        <a href="#" class="changelog-link" id="changelogLinkMobile">關於 KADO</a>
       </div>
       <div class="grid" id="grid">
         <!-- skeleton：renderGrid() 會整段 innerHTML 覆蓋；main.js 載入失敗後重試時會還原這份 -->

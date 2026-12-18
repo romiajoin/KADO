@@ -2,7 +2,7 @@
 
 **網站網址：** https://kadotw.vercel.app/  
 **GitHub Repo：** https://github.com/romiajoin/taiwan-gacha-map  
-**最後更新：** 2026/11/27（**v38**（2026/11/27 地圖底圖改版，見「地圖底圖」章節；Safari logo 黑框修正，見「Header logo」；捲軸樣式統一，只動 CSS，見「捲軸樣式」章節）；前一版 **v37.1**（2026/11/09 活動頁網址去掉 `.html`：對外網址改成 `/events`，舊的 `/events.html` 以 301 轉址過去並保留 query；只動網址與導向，畫面與功能沒變；`/app.html`、`/events-app.html` 也一併轉址）；前一版 **v37**（2026/11/03） 品牌 logo 全面換新：header 改用單一 SVG（藍色地圖 pin＋memoji 探出圈外＋KADO 字標），桌機 44px／手機 36px 高，標題 `<h1>` 改為視覺隱藏（保留給螢幕閱讀器與搜尋引擎）；favicon、`apple-touch-icon`、PWA 圖示（192／512／maskable）同步換成黃底＋pin 的新圖（檔名不變）；「更新日誌」連結改名「關於 KADO」，彈窗上方新增網站簡介與聯絡方式（Email／Threads，新增 GA4 事件 `about_link_click`），下方才是更新日誌；首頁列表與活動頁新增「回到頂端」浮動按鈕（`js/shared/back-to-top.js`，新增 GA4 事件 `back_to_top_click`）；活動頁多地點活動在同一縣市有 2 個以上場地時，標籤改用場地名（如「信義店」「台北店」）取代重複的縣市；**v36.1** 載入中改用 skeleton 骨架占位：機台首頁列表、地圖側邊欄／手機 bottom sheet 清單、活動頁（總覽拼貼格狀／列表／月曆）原本的「⏳ 載入中...」文字，改成跟真實卡片結構一致的灰色 shimmer 色塊，標記直接寫在 `app.html`／`events-app.html`，首屏就能看到、不用等 JS；支援 `prefers-reduced-motion`；資料載入失敗時改顯示明確的錯誤訊息＋「重新載入」按鈕（機台頁重試會還原 skeleton 再重抓、活動頁重新整理頁面）；Sheet 回 4xx／5xx 時改視為載入失敗（原本會被當成 0 筆資料）；活動頁區分「還在載入」跟「載入失敗」兩種狀態；同版追加載入加速：新增 `api/sheet.js` Google Sheet CSV 快取中繼（Vercel CDN `s-maxage=30, stale-while-revalidate=300`，只開放機台／活動兩個分頁），前端改由 `fetchSheetCsv()` 優先走 `/api/sheet`、失敗或回傳非 CSV 時自動退回直連 Google；機台頁列表改為只等機台 CSV 就先渲染，活動請求跟機台請求並行發出、在背景補上機台↔活動比對與「最後更新」時間（`?id=` 分享連結仍等活動資料）；v36 機台狀態一鍵回報：機台詳情彈窗／地圖詳情面板新增「機台還在」／「機台不在了」按鈕，點擊即送出、不用填表單，同一瀏覽器對同一台機台 3 天內只能回報一次；系列欄位填了 2 個以上系列（多系列聯名）的機台不顯示；回報後的確認文字固定附上回報表單連結；後端新增 Cloudflare Worker `POST /report`，回報次數累加進 KV 並發 Discord 通知，機台資料本身不會自動變動，仍由人工判斷後手動改 Sheet；**再追加**：Discord 通知改用 embed 格式，標題可點擊直接連到機台永久連結（`permId`），並補上「類型」／「場地」欄位、依狀態變色（不在了紅／還在綠）；v35.3 GA4 埋碼盤點：補上活動頁漏掉的 `report_click`、新增 `cross_page_nav_click`／`event_note_link_click`／`events_filter_result`／`search_no_result`／`events_search_no_result`／`share_result`／`events_share_result`，`sort_change`／`geo_permission_result` 補上 `gaPrefix` 讓活動頁改名為 `events_sort_change`／`events_sort_geo_permission_result`，純補追蹤不影響任何使用者可見行為；v35.2 月曆週次日期數字列捲動時改為 sticky 固定、月曆橫幅排序改成「剩餘天數優先」（行動導向）、全站手機/桌機切換斷點 900px→991px、排序按鈕改為跟篩選 pill 一致的白底圓角樣式（手機版收成純 icon 按鈕）、events.html header／搜尋列／篩選列結構精簡到跟首頁完全對稱（拿掉 `.events-topbar-controls`／`.quick-filter-group` 兩層多餘 wrapper，篩選列間距統一改用 padding-bottom）；Icon 系統整理：修正列表 view-toggle 未啟用 icon 與搜尋框清除按鈕圖示錯誤、FAB icon 校正，並把跨檔案重複的詳情展開／分享／方向箭頭 inline SVG 抽成 `utils.js` 共用常數；v35 事件/搜尋結果分享預覽圖全面補強：機台 P 欄／活動 N 欄改支援依檢視/入口分開填多張分享圖、events.html 改名 events-app.html 新增 api/events.js 讓活動搜尋結果分享連結終於有預覽圖、總覽拼貼列表版面與月曆 day-events-panel 也補上網址同步與分享；v33.4；v32/v32.1 活動行事曆頁、v33 機台⇄活動自動比對、v33.1 活動詳情作品欄位＋分享動態 OG 圖、v33.2 活動分享連結永久ID／全站篩選「IP」更名「作品」／桌機地圖模式恢復顯示 FAB、v33.3 相關機台卡片列左右箭頭、v33.4 events.html 初始載入效能修正＋活動搜尋結果分享連結已上線；v33.4 追加全站手機/桌機切換斷點 768px→900px、點「作品」標籤快速篩選同作品機台/活動；v34 活動新增支援多個作品／IP 聯名顯示與搜尋篩選、新增「今日活動」／「有抽卡 / 相卡機」快速篩選 pill、月曆渲染效能修正、拼貼卡片圓角邏輯再修正、月曆導航按鈕補上 hover、月份標籤改 yyyy/mm、day-events panel 手機版 header 比照篩選 sheet、首頁機台列表／活動拼貼列表卡片整張可點擊展開詳情等多項視覺細修；再追加修正手機點擊藍色 tap-highlight 閃爍、拼貼列表 `.events-filter-row` 底部間距獨立化、窄螢幕 logo 改兩行顯示；**再追加**：訪客計數 banner 改成一開始就用 `visibility:hidden` 保留固定高度（避免人數抓取成功那一刻讓頂部工具列高度跳動），連帶拿掉首頁頂部工具列滑動隱藏機制原本用的 `ResizeObserver`；「最後更新」時間轉換/比較邏輯、抽卡機/相卡機徽章圖示，原本首頁跟活動頁多個檔案各自複製一份逐字元相同的程式碼，統一搬進共用的 `utils.js`，並補上圖示的 Material Symbols 來源檔名註解；**再追加**：機台首頁列表／events 頁「總覽·拼貼格狀」／「總覽·列表」三處卡片格線 min-width 統一調整為 330px，「總覽·拼貼格狀」欄數邏輯改為動態量測容器寬度反推，取代原本固定斷點；地圖側邊欄／手機 bottom sheet 機台清單改成依寬度自動算欄數（跟卡片格線 330px 統一），並修掉會連機台詳情內容都被拆成多欄的排版 bug；機台詳情面板的關閉鈕改為 sticky 固定不隨內容捲動，外觀比照 grid modal 關閉鈕；修掉活動情報頁訪客計數 banner 一直不會顯示的 bug；**再追加**：圖片放大 Lightbox 核心開關邏輯搬進共用的 `utils.js`（`createLightbox()`），首頁與活動情報頁各自呼叫、不再各自複製一份重複邏輯；作品標籤點擊篩選（`filterByCharacter`）／Google Maps 點擊追蹤（`trackGmapsClick`）改用資料屬性＋事件委派取代 inline onclick／`window` 掛載，一併排除原本手動跳脫單引號才能防止作品名稱弄斷連結的風險；**再追加**：月曆 `.events-day-grid`／`.events-weekday-row` 左右留白依斷點套用 16px／20px、月曆模式捲動時 topbar 改成一律保持可見（不再跟手機版一樣滑動收合）、日期 hover 外匡上邊框被 sticky 日期數字列蓋住的 z-index 問題修正；day-events-panel（點日期展開的當日活動清單）批次調整：斷點從 720/721px 併入全站 991/992px、卡片改沿用 `.loc-card-grid` 視覺語言（已結束灰階＋tag，不顯示詳情按鈕）、排列順序對齊月曆橫幅的剩餘天數排序、標題改置中、從 panel 開活動詳情再關閉後 `.selected` 藍色外匡狀態會正確清除、桌機展開時跟月曆邊緣的 20px 間距對齊修正；**再追加**：日期 hover 外匡上邊框問題二次修正（z-index 不夠，改成在日期格子自己身上補畫三邊）、`.events-bar` 左邊統一 12px 內縮（不再只有第 1 欄的橫幅有效果）、`.day-events-body` 左右 padding 從 12px 調整為 16px、全站關閉鈕圖示統一改用 Material Symbols close icon（原本混雜 unicode ✕ 字元跟另一款 stroke 風格 SVG）；**再追加**：day-events-panel 卡片清單改成依寬度自動算欄數，只套用在 ≤991px（跟首頁／events 總覽列表／地圖側邊欄同一套 330px min-width 邏輯，桌機因 panel 固定 360px 寬沒有實質效果維持單欄）；**再追加**：修正 events 頁「總覽·拼貼格狀」可以左右滑動的 bug（`.events-collage-grid` 只設 `overflow-y` 沒設 `overflow-x` 時會被瀏覽器隱性當成 `auto`，補上明確的 `overflow-x: hidden`）)
+**最後更新：** 2026/11/29（**v40**（2026/11/29 訪客計數 KV 寫入額度預警（2026/11/24 收到 Cloudflare 免費額度 50% 通知）的處理紀錄：確認每次載入頁面就是一次 KV 寫入；機器人／測速工具、本機測試改只讀不寫，Worker 已重新部署（程式改動在 v38.1 條目，這次補上成因推論、取捨與部署步驟）；評估過「同一瀏覽器一天只 +1」但依 Gill 偏好還原，維持每次載入 +1；不升級付費；這次只整理文件、沒有新的程式變更；其他 v40 項目（活動頁頂部列重構等）見 spec.md「手機版頂部工具列滑動隱藏」、CLAUDE.md「`.filter-bar` 選擇器範圍修正」，沒有一併整理進這一行）；前一版 **v39**（2026/11/27 活動頁 title 調整：`events-app.html`、`api/events.js`、`api/event-share.js` 的 title 由 `動漫快閃店・展覽・CAFÉ・特典活動情報｜KADO！` 改成 `KADO!｜動漫快閃店・展覽・CAFÉ・特典活動情報`，品牌前置、`!` 半形；只動文案，畫面與功能沒變；**v39 追加：活動頁／首頁載入效能再優化**：`<head>` 提早預抓活動 Sheet 並在 10 秒內共用同一份回應（不再重複下載）、`modulepreload`／`preconnect`、活動拼貼前 2 張卡片改 eager＋`fetchpriority=high`（LCP）、拼貼分批渲染改用 IntersectionObserver、卡片縮圖 480px（Cloudinary `c_limit`／wsrv.nl 帶寬度）、卡片圖 `aspect-ratio` 占位（CLS）、`event-match.js` 正規化快取＋機台索引、forced reflow 修正（活動頁與首頁頂部工具列改 `ResizeObserver`＋`matchMedia`）、訪客計數與「最後更新」延後到 load／idle、iOS bottom sheet／彈窗 `max-height` 修正（header 不再被狀態列遮住）、活動頁 SVG 屬性筆誤修正；第二輪：gtag 延後、Leaflet `defer`、首頁不載 `events.css`、請求去重、外站圖片 wsrv.nl 縮圖、CLS／forced reflow／排序按鈕無障礙修正；首頁預抓機台 Sheet、首頁與活動列表 16＋40 分批渲染、HTML 殼層 Vercel CDN 短快取（`s-maxage=60`）、手機頂部列高度 fallback 211px；第四輪（2026/11/24，`5063458`、`14f3f55`）：活動頁頂部列同樣補 211px fallback（`/events` CLS 0.33→0.001、首頁 0.24→0）、活動列表版面 16＋40 分批（首批 517 張→16 張）、強制重排改 `ResizeObserver` 重新觸發＋`scrollTop` 延後讀取、`back-to-top` 到第一次 scroll 才計算）；第五輪（2026/11/24，`67203b1`、`919520e`）：首頁列表渲染完才抓活動 Sheet（不跟機台 CSV 搶頻寬）、首頁與活動頁 HTML 殼層都走 CDN 短快取，並逐頁跑過 Lighthouse 驗證與取捨評估（首頁手機 98／桌機 94；細節、數字與沒做的項目見 spec.md「載入效能再優化（v39 追加）」）；前一版 **v38.1**（2026/11/27 SEO 基礎設定：首頁與活動頁各自的 title／description（原本兩頁完全相同）、canonical、分享轉址頁 noindex、JSON-LD 改成 WebSite＋Organization、`data-nosnippet`、sitemap 補 `/events`、圓形 favicon；活動頁回應裡伺服器端輸出一份視覺隱藏的活動清單，爬蟲不用執行 JS 也讀得到；訪客計數 Worker 不再對機器人與非正式站來源寫入 KV；機台回報的 Discord 通知多顯示作品與系列）；前一版 **v38**（2026/11/27 地圖底圖改版，見「地圖底圖」章節；Safari logo 黑框修正，見「Header logo」；捲軸樣式統一，只動 CSS，見「捲軸樣式」章節；手機捲到底 24px 留白修正，見「捲到底留白」章節）；前一版 **v37.1**（2026/11/09 活動頁網址去掉 `.html`：對外網址改成 `/events`，舊的 `/events.html` 以 301 轉址過去並保留 query；只動網址與導向，畫面與功能沒變；`/app.html`、`/events-app.html` 也一併轉址）；前一版 **v37**（2026/11/03） 品牌 logo 全面換新：header 改用單一 SVG（藍色地圖 pin＋memoji 探出圈外＋KADO 字標），桌機 44px／手機 36px 高，標題 `<h1>` 改為視覺隱藏（保留給螢幕閱讀器與搜尋引擎）；favicon、`apple-touch-icon`、PWA 圖示（192／512／maskable）同步換成黃底＋pin 的新圖（檔名不變）；「更新日誌」連結改名「關於 KADO」，彈窗上方新增網站簡介與聯絡方式（Email／Threads，新增 GA4 事件 `about_link_click`），下方才是更新日誌；首頁列表與活動頁新增「回到頂端」浮動按鈕（`js/shared/back-to-top.js`，新增 GA4 事件 `back_to_top_click`）；活動頁多地點活動在同一縣市有 2 個以上場地時，標籤改用場地名（如「信義店」「台北店」）取代重複的縣市；**v36.1** 載入中改用 skeleton 骨架占位：機台首頁列表、地圖側邊欄／手機 bottom sheet 清單、活動頁（總覽拼貼格狀／列表／月曆）原本的「⏳ 載入中...」文字，改成跟真實卡片結構一致的灰色 shimmer 色塊，標記直接寫在 `app.html`／`events-app.html`，首屏就能看到、不用等 JS；支援 `prefers-reduced-motion`；資料載入失敗時改顯示明確的錯誤訊息＋「重新載入」按鈕（機台頁重試會還原 skeleton 再重抓、活動頁重新整理頁面）；Sheet 回 4xx／5xx 時改視為載入失敗（原本會被當成 0 筆資料）；活動頁區分「還在載入」跟「載入失敗」兩種狀態；同版追加載入加速：新增 `api/sheet.js` Google Sheet CSV 快取中繼（Vercel CDN `s-maxage=30, stale-while-revalidate=300`，只開放機台／活動兩個分頁），前端改由 `fetchSheetCsv()` 優先走 `/api/sheet`、失敗或回傳非 CSV 時自動退回直連 Google；機台頁列表改為只等機台 CSV 就先渲染，活動請求跟機台請求並行發出、在背景補上機台↔活動比對與「最後更新」時間（`?id=` 分享連結仍等活動資料）；v36 機台狀態一鍵回報：機台詳情彈窗／地圖詳情面板新增「機台還在」／「機台不在了」按鈕，點擊即送出、不用填表單，同一瀏覽器對同一台機台 3 天內只能回報一次；系列欄位填了 2 個以上系列（多系列聯名）的機台不顯示；回報後的確認文字固定附上回報表單連結；後端新增 Cloudflare Worker `POST /report`，回報次數累加進 KV 並發 Discord 通知，機台資料本身不會自動變動，仍由人工判斷後手動改 Sheet；**再追加**：Discord 通知改用 embed 格式，標題可點擊直接連到機台永久連結（`permId`），並補上「類型」／「場地」欄位、依狀態變色（不在了紅／還在綠）；v35.3 GA4 埋碼盤點：補上活動頁漏掉的 `report_click`、新增 `cross_page_nav_click`／`event_note_link_click`／`events_filter_result`／`search_no_result`／`events_search_no_result`／`share_result`／`events_share_result`，`sort_change`／`geo_permission_result` 補上 `gaPrefix` 讓活動頁改名為 `events_sort_change`／`events_sort_geo_permission_result`，純補追蹤不影響任何使用者可見行為；v35.2 月曆週次日期數字列捲動時改為 sticky 固定、月曆橫幅排序改成「剩餘天數優先」（行動導向）、全站手機/桌機切換斷點 900px→991px、排序按鈕改為跟篩選 pill 一致的白底圓角樣式（手機版收成純 icon 按鈕）、events.html header／搜尋列／篩選列結構精簡到跟首頁完全對稱（拿掉 `.events-topbar-controls`／`.quick-filter-group` 兩層多餘 wrapper，篩選列間距統一改用 padding-bottom）；Icon 系統整理：修正列表 view-toggle 未啟用 icon 與搜尋框清除按鈕圖示錯誤、FAB icon 校正，並把跨檔案重複的詳情展開／分享／方向箭頭 inline SVG 抽成 `utils.js` 共用常數；v35 事件/搜尋結果分享預覽圖全面補強：機台 P 欄／活動 N 欄改支援依檢視/入口分開填多張分享圖、events.html 改名 events-app.html 新增 api/events.js 讓活動搜尋結果分享連結終於有預覽圖、總覽拼貼列表版面與月曆 day-events-panel 也補上網址同步與分享；v33.4；v32/v32.1 活動行事曆頁、v33 機台⇄活動自動比對、v33.1 活動詳情作品欄位＋分享動態 OG 圖、v33.2 活動分享連結永久ID／全站篩選「IP」更名「作品」／桌機地圖模式恢復顯示 FAB、v33.3 相關機台卡片列左右箭頭、v33.4 events.html 初始載入效能修正＋活動搜尋結果分享連結已上線；v33.4 追加全站手機/桌機切換斷點 768px→900px、點「作品」標籤快速篩選同作品機台/活動；v34 活動新增支援多個作品／IP 聯名顯示與搜尋篩選、新增「今日活動」／「有抽卡 / 相卡機」快速篩選 pill、月曆渲染效能修正、拼貼卡片圓角邏輯再修正、月曆導航按鈕補上 hover、月份標籤改 yyyy/mm、day-events panel 手機版 header 比照篩選 sheet、首頁機台列表／活動拼貼列表卡片整張可點擊展開詳情等多項視覺細修；再追加修正手機點擊藍色 tap-highlight 閃爍、拼貼列表 `.events-filter-row` 底部間距獨立化、窄螢幕 logo 改兩行顯示；**再追加**：訪客計數 banner 改成一開始就用 `visibility:hidden` 保留固定高度（避免人數抓取成功那一刻讓頂部工具列高度跳動），連帶拿掉首頁頂部工具列滑動隱藏機制原本用的 `ResizeObserver`；「最後更新」時間轉換/比較邏輯、抽卡機/相卡機徽章圖示，原本首頁跟活動頁多個檔案各自複製一份逐字元相同的程式碼，統一搬進共用的 `utils.js`，並補上圖示的 Material Symbols 來源檔名註解；**再追加**：機台首頁列表／events 頁「總覽·拼貼格狀」／「總覽·列表」三處卡片格線 min-width 統一調整為 330px，「總覽·拼貼格狀」欄數邏輯改為動態量測容器寬度反推，取代原本固定斷點；地圖側邊欄／手機 bottom sheet 機台清單改成依寬度自動算欄數（跟卡片格線 330px 統一），並修掉會連機台詳情內容都被拆成多欄的排版 bug；機台詳情面板的關閉鈕改為 sticky 固定不隨內容捲動，外觀比照 grid modal 關閉鈕；修掉活動情報頁訪客計數 banner 一直不會顯示的 bug；**再追加**：圖片放大 Lightbox 核心開關邏輯搬進共用的 `utils.js`（`createLightbox()`），首頁與活動情報頁各自呼叫、不再各自複製一份重複邏輯；作品標籤點擊篩選（`filterByCharacter`）／Google Maps 點擊追蹤（`trackGmapsClick`）改用資料屬性＋事件委派取代 inline onclick／`window` 掛載，一併排除原本手動跳脫單引號才能防止作品名稱弄斷連結的風險；**再追加**：月曆 `.events-day-grid`／`.events-weekday-row` 左右留白依斷點套用 16px／20px、月曆模式捲動時 topbar 改成一律保持可見（不再跟手機版一樣滑動收合）、日期 hover 外匡上邊框被 sticky 日期數字列蓋住的 z-index 問題修正；day-events-panel（點日期展開的當日活動清單）批次調整：斷點從 720/721px 併入全站 991/992px、卡片改沿用 `.loc-card-grid` 視覺語言（已結束灰階＋tag，不顯示詳情按鈕）、排列順序對齊月曆橫幅的剩餘天數排序、標題改置中、從 panel 開活動詳情再關閉後 `.selected` 藍色外匡狀態會正確清除、桌機展開時跟月曆邊緣的 20px 間距對齊修正；**再追加**：日期 hover 外匡上邊框問題二次修正（z-index 不夠，改成在日期格子自己身上補畫三邊）、`.events-bar` 左邊統一 12px 內縮（不再只有第 1 欄的橫幅有效果）、`.day-events-body` 左右 padding 從 12px 調整為 16px、全站關閉鈕圖示統一改用 Material Symbols close icon（原本混雜 unicode ✕ 字元跟另一款 stroke 風格 SVG）；**再追加**：day-events-panel 卡片清單改成依寬度自動算欄數，只套用在 ≤991px（跟首頁／events 總覽列表／地圖側邊欄同一套 330px min-width 邏輯，桌機因 panel 固定 360px 寬沒有實質效果維持單欄）；**再追加**：修正 events 頁「總覽·拼貼格狀」可以左右滑動的 bug（`.events-collage-grid` 只設 `overflow-y` 沒設 `overflow-x` 時會被瀏覽器隱性當成 `auto`，補上明確的 `overflow-x: hidden`）)
 
 ---
 
@@ -90,6 +90,7 @@
 - 顏色：`--fill-blue`（文字與數字）、`--fill-blue-8`（背景）
 - 資料來源：自架 Cloudflare Worker + KV（`visitor-counter.gillsponge-601.workers.dev`），page view 計數（每次載入 +1）；v30 起取代原本的第三方 counterapi.dev
 - API 失敗時靜默隱藏，不影響其他功能
+- v38.1 起：Worker 對機器人／測速工具、非正式站來源只回傳目前人數、不再 +1，詳見下方「訪客計數 Worker 寫入限制（v38.1）」
 - v22 修正：曾被 Service Worker 誤快取導致數字凍結（`sw.js` catch-all 規則把 counter API 也當成殼層資源快取），改為指定該請求繞過快取、每次都真的打網路，詳見 `CLAUDE.md`
 - v26 起：mobile 列表模式下併入頂部工具列，跟 header/toolbar/filter-bar 一起滑動隱藏/顯示，見下方「列表模式（Grid View）」
 - v35.2 修正：`app.html` 本來就是 inline `visibility:hidden`；`events-app.html` 複製貼上時留成 `display:none`，導致一個實際的顯示 bug——`js/visitor.js` 抓到人數後只會切 `visibility`、從不動 `display`，`events-app.html` 的行內 `display:none` 蓋過 class 的 `display:flex` 且不受 `visibility` 影響，這顆 banner 在活動頁其實永遠顯示不出來。修法是兩邊統一改成 `visibility:hidden`，一開始就保留固定高度佔位（只是視覺上先隱形），抓到人數後才切回 `visibility:visible`；同時也修掉了先前「banner 非同步出現時讓頂部工具列高度跳動」的問題，連帶讓頂部工具列滑動隱藏機制不再需要 `ResizeObserver` 持續監看高度變化（改成只在初始化跟 resize 斷點切換時重算），詳見 `CLAUDE.md`
@@ -128,9 +129,9 @@
 
 ### 關於 KADO 區塊（v37 新增）
 - **改名**：header／手機列表 meta 的連結文字、彈窗標題 `.changelog-title` 由「更新日誌」改為「關於 KADO」；`#changelogLinkDesktop`／`#changelogLinkMobile`／`#changelogOverlay` 的 id 與 `changelog_open`／`changelog_close` 事件都沒改。
-- **彈窗結構**：`.changelog-body` 改成三段——`.about-section`（灰底 `--fill-gray-8`、圓角 12px，`.about-intro` 網站簡介＋`.about-desc` 聯絡方式）→ `.changelog-section-title`「更新日誌」（上方有分隔線）→ `#changelogBody`。**`id="changelogBody"` 從外層 `.changelog-body` 移到內層的 div**，`changelog.js` 仍往 `#changelogBody` 渲染，載入中的「⏳」文字也在裡面。
+- **彈窗結構**：`.changelog-body` 改成三段——`.about-section`（灰底 `--fill-gray-8`、圓角 12px、`padding: 16px`、`margin-top: 4px`——與 header 之間的 4px 間距加在區塊外面，不是卡片的 padding，`.about-intro` 網站簡介＋`.about-desc` 聯絡方式）→ `.changelog-section-title`「更新日誌」（上方有分隔線）→ `#changelogBody`。**`id="changelogBody"` 從外層 `.changelog-body` 移到內層的 div**，`changelog.js` 仍往 `#changelogBody` 渲染，載入中的「⏳」文字也在裡面。
 - **聯絡連結**：Email（`mailto:`）、Threads @kadonogill，用 `data-about-link="email|threads"` 標記。`changelog.js` 在 `#changelogOverlay` 上用事件委派（`e.target.closest('[data-about-link]')`）送 GA4 `about_link_click`，連結是原生 `<a>`，只送事件、不攔截點擊。兩頁介紹句相同，聯絡句措辭不同（`app.html`：「歡迎發信至…或也可透過…聯繫我」；`events-app.html`：「歡迎聯繫…或也可在…找到我」）。
-- `docs/changelog.json` 的內容與格式沒變；v36／v36.1／v37 都還沒補條目（最後一筆是 v35.1），`changelog.js` 開頭註解要求每次上版補一筆。
+- `docs/changelog.json` 的格式沒變；v36、v37 已在 2026/11/09 補上（v36.1 沒有使用者看得到的功能，刻意不顯示），v37.1～v39 還沒補。`changelog.js` 開頭註解要求每次上版補一筆。
 
 ### 回到頂端按鈕（v37 新增，`js/shared/back-to-top.js`）
 - 兩頁各自在 `</body>` 前用 `<script type="module" src="js/shared/back-to-top.js">` 載入，只 import `utils.js` 的 `getDeviceType`。
@@ -143,6 +144,8 @@
 - `images/favicon.svg`：64×64 viewBox，圓角矩形（rx 14）黃色漸層（`#FFE9A3` → `#FFCF48`）底、中央放 pin；pin 底下的地面陰影已拿掉（縮小後會變成髒點）。
 - `icons/apple-touch-icon.png`（180，滿版方形，iOS 自行裁角）、`icons/icon-192.png`／`icon-512.png`（`purpose: any`，圓角方形）、`icons/icon-maskable-512.png`（滿版，pin 高度約 54% 畫布、放在安全區內）。**檔名都沒變**，`config/manifest.json` 與 `<link rel="icon">` 不用改。
 - 瀏覽器會快取舊 favicon，上線後看到舊圖時強制重新整理。
+- **v38.1 改圓形**：Google 搜尋結果把 favicon 放進圓形框，原本的圓角矩形（`rx="14"`）四角透明，看起來比圓框小一圈。`images/favicon.svg` 的底改成 `<circle cx="32" cy="32" r="32">`，內容群組縮成 72%（`translate(8.96 8.96) scale(0.72)`）。瀏覽器分頁圖示也會跟著變圓。
+- **v38.1 head 設定**（`app.html`／`events-app.html`）：`rel="icon"` 一份 SVG（`/images/favicon.svg`）加一份 PNG 備援（`/icons/icon-192.png`），另補 `rel="apple-touch-icon"`（`/icons/apple-touch-icon.png`）；路徑改成 `/` 開頭的絕對路徑。注意 PNG 備援仍是圓角方形，Google 在兩者之間自己挑，不保證用到圓形 SVG。
 
 ### 地圖底圖（v38 新增，`js/ui/basemap.js`）
 
@@ -164,7 +167,9 @@
 
 ### 捲軸樣式（v38 新增）
 
-統一的細捲軸風格：軌道透明、滑塊淡灰（`rgba(0,0,0,.22)`，hover `.4`）、圓角 999px；Chrome／Safari 用 `::-webkit-scrollbar*`，Firefox 用 `scrollbar-width: thin`＋`scrollbar-color`。
+統一的細捲軸風格：軌道透明、無邊框、滑塊淡灰（`rgba(0,0,0,.22)`，hover `.4`）、圓角 999px；Chrome／Safari 用 `::-webkit-scrollbar*`，Firefox 用 `scrollbar-width: thin`＋`scrollbar-color`。
+
+**全域規則**（`css/style.css` 的 `*` reset 後面，兩頁都載入）：`*` 設 `scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.22) transparent`，並補 `*::-webkit-scrollbar`（6px）／`-track`（透明、`border: 0`）／`-corner`／`-thumb`／`-thumb:hover`。沒有自訂捲軸的容器（月曆以外的活動頁捲動區、`.filter-sheet-body`、`.day-events-body`、`.collage-list-wrap` 等）因此一律吃到這一套，不再出現瀏覽器預設的灰色軌道與邊框。**注意**：Chrome 121+ 只要元素有標準的 `scrollbar-width`／`scrollbar-color`，就會忽略 `::-webkit-scrollbar*`，所以要隱藏或改色的捲軸必須用標準屬性覆寫（見下表「不套用的」與月曆）。
 
 | 位置 | 方向／粗細 | 備註 |
 |---|---|---|
@@ -172,7 +177,136 @@
 | 篩選桌機 dropdown `.filter-panel` | 直向 6px | `padding-right` 20→14px 抵掉捲軸寬度，內容寬度不變（縣市維持 3 欄）；`.sort-panel` 不受影響 |
 | 詳情彈窗內容 `.grid-modal-content` | 直向 6px | 軌道透明，避免灰底彈窗右側出現白帶；首頁機台詳情與活動詳情共用 |
 
-不套用的：`#gridView`（4px 藍色滑塊）、`.map-scroll-wrapper`（寬 0）、`.filter-scroll`（隱藏）。
+不套用全域樣式的（各自刻意的設計，都另外寫了標準屬性覆寫）：
+
+- `#gridView`：4px 藍色滑塊（`scrollbar-width: thin; scrollbar-color: var(--blue) transparent`）。
+- `.map-scroll-wrapper`：不顯示（`scrollbar-width: none`，另保留 `::-webkit-scrollbar { width: 0 }`）。
+- `.filter-scroll`（手機篩選 pill 橫向捲動）：隱藏（`scrollbar-width: none`）。
+- **月曆 `.events-day-grid`**：隱藏（`css/events.css`，`scrollbar-width: none`＋`::-webkit-scrollbar { display: none }`）。原因：它是月曆真正的捲動容器，傳統（非 overlay）捲軸會佔掉版面寬度，下方白色卡片（`.events-weeks`）因此比上方不會捲動的 `.events-weekday-row` 窄一截，右邊多出一條灰欄、捲軸掛在灰欄裡，兩者對不齊。隱藏後滾輪／觸控板／觸控仍可捲動，只是沒有捲軸指示。若要保留指示，替代做法是讓星期列也預留同寬度的捲軸欄位，會多一條細灰欄。
+
+### 捲到底留白（v38 新增）
+
+手機上捲到底時，最後一排卡片距離畫面底部固定留 24px，不被遮住。各畫面的做法：
+
+| 畫面 | 做法 |
+|---|---|
+| 首頁列表 `#gridView`（≤991px） | `padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px))`（viewport 未設 `viewport-fit=cover`，safe-area 目前為 0） |
+| 活動頁總覽·格狀 `.events-collage-grid` | 容器 `padding-bottom: 0`，24px 放在每個 `.collage-grid-col`（flex 捲動容器自己的 end padding 在部分手機瀏覽器不一定算進可捲動範圍） |
+| 活動頁總覽·列表 `.collage-list-wrap` | `.collage-list-grid` 的 `padding-bottom: 0`，改由 `.collage-list-wrap::after`（`display:block; height:24px`）撐出 |
+| 地圖模式 pin 列表 `.location-list`、月曆 `.events-day-grid` | 本來就 24px，沒動 |
+
+尚未在實體手機實測；若仍被遮，可能是瀏覽器底部工具列／home indicator，需補 `viewport-fit=cover`。
+
+### SEO 與搜尋引擎中繼資料（v38.1 新增）
+
+| 項目 | 內容 |
+|---|---|
+| 首頁 | `<title>` `KADO！抽卡機在哪`；description `動漫抽卡機、相卡機機台，持續更新中！` |
+| 活動頁 | `<title>` `KADO!｜動漫快閃店・展覽・CAFÉ・特典活動情報`（`!` 是半形，品牌放前面；這個 title 微調寫文件時尚未 commit）；description `動漫快閃店、展覽、CAFÉ / 餐廳 、特典活動、路跑、聯名活動、音樂會 / 演唱會、實境解謎，持續更新中！` |
+| OG／Twitter | `api/index.js`、`api/share.js`、`api/events.js`、`api/event-share.js` 各自的 `TITLE`／`DESCRIPTION` 常數與對應頁面的 `<title>`／description 保持一致（首頁與機台分享用首頁那組、活動頁與活動分享用活動頁那組）；**改文案要 HTML 與 API 常數一起改**。`og:site_name` 固定 `KADO！抽卡機在哪` |
+| canonical | 由 `api/index.js`、`api/events.js` 的 `buildOgTags()` 在回應時注入 `<link rel="canonical">`：`https://kadotw.vercel.app/` 與 `https://kadotw.vercel.app/events`，一律不帶參數（`?id=`、`?q=`、`?event=` 都指回這兩個）。殼層是 `fs` 讀 `app.html`／`events-app.html` 後替換 `</head>`，所以靜態檔案裡看不到 canonical |
+| noindex | `api/share.js`、`api/event-share.js`（只回傳 OG 標籤與 JS 導轉的頁面）加 `<meta name="robots" content="noindex">`。**不要**改用 `robots.txt` 的 `Disallow` 擋，爬蟲被擋就讀不到 `noindex` |
+| JSON-LD | 僅 `app.html`：`@graph` 內 `WebSite`＋`Organization`（`logo` 為 `/icons/icon-512.png`、`sameAs` 為 Threads）。原本的 `WebApplication` 已移除（沒有評分資料，不符合 Google 軟體應用 rich result 條件），`alternateName: "Card Radar TW"` 與 `offers` 一併拿掉。活動頁目前**沒有**結構化資料，`Event` schema 尚未做 |
+| `data-nosnippet` | 兩頁的 `#visitorBanner`、`.header-right`、`.last-updated-list-row`：避免訪客計數、最後更新、回報表單、關於 KADO、列表／地圖切換等介面文字被 Google 拿去當搜尋摘要（Google 摘要是從本文挑的，不一定採用 meta description，這只是降低雜訊） |
+| sitemap／robots | `sitemap.xml` 列 `/` 與 `/events`，只留 `loc`＋`lastmod`（Google 不使用 `changefreq`／`priority`）；**`lastmod` 是手動維護的**，內容或頁面結構更新時記得改，過期的日期反而是壞訊號。`robots.txt` 沒動（`Allow: /`＋Sitemap 位置） |
+| `.vercelignore` | 排除 `docs/*.md`、`scripts/`、`config/`、`Claude outputs/`、`*.bak`、`*.restore`、`.env*`、`.wrangler`、`.DS_Store`（另外原有 `CLAUDE.md`／`spec.md`／`push.sh`／`README.md`）。**`docs/changelog.json` 必須保留**：`js/shared/changelog.js` 執行時會 `fetch('docs/changelog.json')`。有 `.vercelignore` 時 Vercel CLI 不會再參考 `.gitignore` |
+
+- **為什麼 `/events` 沒被收錄（2026/11/21 在 Search Console 看到的狀態）**：網址檢查顯示「Google 無法辨識的網址」——沒偵測到任何 sitemap 與參照網頁，也就是從沒被發現過（原本 sitemap 只列 `/`）。首頁已被收錄，搜尋結果顯示 Google 有執行 JS、摘要取自本文，網站名稱顯示成「Vercel」（尚無網站名稱訊號，`WebSite` JSON-LD 部署後可能改善，不保證）。
+- **待辦**：部署後提交 sitemap、對 `/events` 按「要求建立索引」（當天已超過每日配額，隔天再按）；`<head>` 的 title 與 canonical 要實際 view-source 確認；考慮換自訂網域（`SITE_URL` 寫死在 `api/index.js`、`api/events.js`、`api/share.js`、`api/event-share.js`，另外 `sitemap.xml`、`robots.txt`、`app.html` JSON-LD 也有網址）。
+
+### 活動頁伺服器端渲染清單（v38.1 新增，`api/events.js`）
+
+- **目的**：活動頁內容原本全靠前端抓 Google Sheet 後渲染，爬蟲拿到的原始 HTML 只有 skeleton。
+- **做法**：`/events` 每次回應都向 Sheet 抓活動 CSV（`fetchEventRows()`，3 秒逾時，同一份資料也拿來決定 `?event=` 的分享圖），再用 `buildSeoEventList(rows)` 組出 `<section class="visually-hidden"><h2>進行中與即將開始的動漫活動</h2><ul>…</ul></section>` 塞進 `#eventsCollageGrid`，每筆含標題、類型、期間、地點。
+- **規則**：同標題＋同期間的多地點活動合併成一筆（跟 `events.js` 的 `groupKey()` 一致）；已結束的略過（以台灣時間的今天判斷，`todayNumTaipei()`，因為 function 跑在 UTC）；最多 `SEO_LIST_MAX = 300` 筆；內容經 `escapeHtml()`。
+- **使用者看到的不變**：用 `.visually-hidden`（同 `<h1>` 做法）視覺隱藏，不影響版面；前端 `renderCollageGrid()` 第一次渲染會整個覆寫 `#eventsCollageGrid`。
+- **失敗保護**：Sheet 抓取失敗或逾時，退回原本只有 skeleton 的 HTML。
+- **快取**：`Cache-Control: public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=600`（見「載入效能再優化（v39 追加）」）。
+- **還沒做**：每個活動獨立網址、`Event` JSON-LD。長尾搜尋（搜單一活動名稱）仍然吃不到。
+- **驗證**：依 commit 內容與程式碼整理，**部署後要自己 view-source `/events` 確認有 `<h2>進行中與即將開始的動漫活動</h2>`**，並用 Search Console「測試線上網址」看 Google 看到的 HTML。
+
+### 載入效能再優化（v39 追加）
+
+- **資料預抓**：`events-app.html` `<head>` 內 `window.__sheetPrefetch = { events: fetch('/api/sheet?tab=events', { cache: 'no-store' }) }`，並記 `__sheetPrefetchAt`；`utils.js` 的 `fetchSheetCsvOnce` 在 10 秒內重用該回應（避免被第一個呼叫者消耗後重複下載）。另加 `modulepreload`（events／utils／events-data／machines-data／event-match／filter-widget／sort-widget／events-scroll）與 `preconnect res.cloudinary.com`。
+- **LCP／圖片**：`collageCardHtml(group, priority)`，每欄前 `COLLAGE_EAGER_PER_COL = 2` 張 eager＋`fetchpriority="high"`；其餘 lazy。卡片縮圖 `CARD_THUMB_WIDTH = 480`，`driveUrlToImage(url, width)` 對 Drive 用 `sz=w{width}`、Cloudinary 用 `c_limit,w_{width},q_auto,f_auto`、其他走 wsrv.nl `w=`。`.collage-card-media img { aspect-ratio: auto 4 / 3 }` 防 CLS。
+- **分批渲染**：`renderCollageGrid` 首批每欄 `COLLAGE_FIRST_PER_COL = 4`，之後以 IntersectionObserver（`root: grid`、`rootMargin: 0 0 1200px 0`）每次補 `COLLAGE_CHUNK_PER_COL = 6`，並有 idle 備援與 `collageRenderToken` 防舊渲染；點擊改事件委派（`grid.dataset.clickBound`）。
+- **比對效能**：`event-match.js` 的 `normalizeForMatch` 加 Map 快取，`machineIndexFor(machines)` 以 WeakMap 建「標題＋期間」索引，`findRelatedMachines` 只掃候選池（已用 90 組案例驗證結果等同）。
+- **Forced reflow**：活動頁頂部工具列高度改由 inline `ResizeObserver` 寫 `--events-top-bar-height`（≤991px 用 `matchMedia`，不讀 `innerWidth`／`getBoundingClientRect`）；`events-scroll.js` 不再直接讀 `scrollTop` 或量測；首頁 `scroll.js` 同樣改 `ResizeObserver`（unobserve／observe 重新觸發）。
+- **延後非關鍵請求**：`visitor.js` 的訪客計數於 load 後 idle 才抓；`events-header.js` 的「最後更新」經 `scheduleLastUpdated()` 延後。
+- **iOS 版面**：手機 `.day-events-panel`、`.changelog-panel` 的 `max-height` 改 `min(85vh, calc(100% - 72px))`，`.grid-modal-box` 為 `min(90vh, 100%)`，避免 `vh` 大於 Safari 可視高度時 header 被狀態列遮住。
+- **其他**：修正 `events-app.html` 兩顆 SVG 的 `width`／`height` 屬性筆誤；字重 500 曾被誤移除（全站有 22 處使用）已還原為 `wght@400;500;700`。
+- **首頁（原記在 v38.1，現併入此處）**：首頁 `<head>` 預抓 `/api/sheet?tab=machines`（只抓機台，不跟活動 CSV 搶頻寬）；列表先 16 張、之後每次 `GRID_CHUNK = 40` 張，用 IntersectionObserver 在接近底部時補（原本一次約 475 張），卡片 markup 與 click 抽成 `buildGridCard()`，重繪用 render token 取消排隊批次；列表先渲染完才抓活動 timestamp 與完整活動 CSV（約 69 KiB），`?id=` 分享連結仍等活動資料才開詳情；活動頁列表版面同樣 16＋40（原本約 500 張、8,800 個節點），每卡 click 改容器事件委派。
+- **CLS：頂部列高度 fallback（第四輪，`5063458`、`14f3f55`）**：手機的 `#topBar`／`#eventsTopBar` 是 `position: fixed`，內容靠 CSS 變數補 `padding-top`。變數由 JS 的 `ResizeObserver` 回呼寫入，**第一次繪製時還沒有值**，原本 fallback 是 0px，所以內容先貼在頂端、量完才整頁下移約 211px（首頁 `#grid` 位移 0.238；活動頁 `collage-grid-col` 由 y=8 移到 y=219，位移 0.257）。修法是把 fallback 改成實測高度 211px（375px 寬）：`css/style.css` 的 `body:not(.map-view) #gridView`（`calc(8px + var(--top-bar-height, 211px))`）；`css/events.css` 的 `.events-day-grid`（`var(--events-top-bar-height, 211px)`）、`.events-collage-grid`、`.collage-list-wrap`（`calc(8px + var(--events-top-bar-height, 211px))`）。這些規則都在 `max-width: 991px` 區塊內，桌機不受影響。**限制**：211px 是 375px 寬量到的值，不同寬度頂欄若換行會差幾 px，`ResizeObserver` 回呼會校正，但會有很小的位移；頂欄加一列篩選或改字型後，要重量並同步更新這個數字（`style.css` 一處、`events.css` 三處）。
+- **強制重排（第四輪）**：
+  - `js/pages/machines/scroll.js`：`resetTopBarScrollState()` 不再讀 `gridView.scrollTop`，改設 `lastScrollTop = -1`，`handleScroll()` 開頭遇到負值才補讀並直接 return（第一個 scroll 事件只記位置，不做隱藏／顯示判斷）；`updateTopBarHeight()` 以 `unobserve`→`observe` 讓 `ResizeObserver` 重新觸發初始回呼，在排版完成後才量，沒有 `ResizeObserver` 才退回直接量測。
+  - `js/pages/events/events-scroll.js`：`resetEventsTopBarScrollState()` 改呼叫 `requestTopBarMeasure()`（用模組變數 `topBarRO` 做 `unobserve`→`observe`），各 tracker 的 `lastScrollTop` 設 -1，`handleScroll()` 同樣補讀。原本 reset 在 `setView()` 剛切換 class 後同步量 `getBoundingClientRect()`，Lighthouse 手機版約 423 ms。
+  - `js/shared/back-to-top.js`（首頁與活動頁共用）：加 `hasScrolled` 旗標，第一次捲動之前 `update()` 直接 return。`MutationObserver` 在初始化期間每次 class／hidden／style 變動都會呼叫它，讀 `offsetParent`／`scrollTop` 會強制重排（手機 302 ms、桌機 679 ms）；此時所有容器的 `scrollTop` 必為 0、按鈕一定隱藏，略過不影響行為。
+- **活動頁列表分批（`renderCollageList`，`js/pages/events/events.js`）**：`LIST_FIRST = 16`、`LIST_CHUNK = 40`；`listRenderToken` 讓重新渲染（搜尋／篩選／排序）時取消舊批次；`listObserver` 是 IntersectionObserver（`root: #eventsCollageListWrap`、`rootMargin: 0 0 1200px 0`，只觀察目前最後一張卡片），不支援時以 `scheduleIdle` 備援；卡片少於 16 張不建立 observer；點擊事件委派在 `#eventsCollageList`（`dataset.clickBound`），`.is-clickable` 每批插入後補上；點卡片與點「詳情」按鈕都只觸發一次 `openGroupFromKey(key, 'events_collage_list')`（來源標記不變）。其他程式碼沒有用 DOM 查列表卡片，都以 group key 查資料，所以未渲染的卡片不影響功能。分批邏輯另以 jsdom 單獨驗證過（首批 16、補批 56→96→100、重新渲染會取消舊批次、空結果顯示空狀態）。
+- **實測數字（第四輪，取自 Gill 提供的 Lighthouse 報告＋內建瀏覽器 375px 手機尺寸量測）**：修正前，首頁 CLS 0.24（`#grid` 0.238＋header 連結 0.002）；`/events` CLS 0.33（頂欄 fallback 0.257＋圖片載入撐高 0.073）；`/events?layout=list` 一次畫 517 張卡片、約 8,800 個 DOM 節點，Lighthouse 手機版 Style & Layout 1,924 ms、主執行緒 3.3 秒、LCP 元素算繪延遲 2,700 ms。修正後（2026/11/28 線上量測）：首頁 CLS 0、首批 16 張卡片（約 304 個節點）、機台資料請求約 48 ms 就發出；`/events?layout=list` CLS 0.001、首批 16 張卡片（268 個節點）。**修正後沒有重跑 Lighthouse，LCP／TBT／分數的變化沒有數字。**
+- **已知限制（第四輪）**：
+  - 機台資料載入後，`events.js` 的 `loadMachines().then(renderAll)` 會把列表／拼貼重畫回首批（列表 16 張）；使用者若在機台資料到達前（慢網路約 2～3 秒）已經往下捲，列表變短、捲動位置會被截回去。拼貼格狀本來就有同樣問題。建議之後改成只更新徽章，或重畫時保留已渲染的張數。
+  - 活動頁會對 `/api/sheet?tab=machines` 發兩次請求（`events-header.js` 在 idle 時抓「最後更新」、`loadMachines()` 抓比對資料），因為 `fetchSheetCsv` 只合併「同時進行中」的請求；實測兩次相隔約 600 ms，各下載約 22 KiB。
+  - Lighthouse 分數會浮動：`api/sheet.js` 的 CDN 快取是 `s-maxage=30, stale-while-revalidate=300`，閒置超過約 5 分鐘後的第一個請求要回源 Google Sheet（程式註解寫 0.3～8 秒）。2026/11/24 同一輪報告桌機 78、手機 95，推測是這個原因（**未證實**）。重測請先開一次頁面暖快取，再在 30 秒內連跑 2～3 次。
+  - `/?view=map` 單獨使用不會開地圖：`main.js` 只在帶 `q` 或篩選參數時才處理 `view=map`（`?id=` 分享連結走另一條路）。內建瀏覽器實測 `/?view=map` 仍是列表。這是現行行為，不是這次改動造成。
+  - Lighthouse 誤報、不需處理：關鍵請求鏈裡最長的 `visitor-counter…workers.dev`（2～3 秒）是 `load` 之後 idle 才發的請求，不擋算繪；「減少無用的 CSS」裡 Google Fonts 約 101 KiB 是字型樣式表列出所有 unicode-range 分段，瀏覽器只下載用到的字型檔；`events.css` 約 10 KiB「未使用」是因為月曆、彈窗、列表共用同一個檔案；`preconnect` 的「未使用」提示在檢測時機下不一定準確。
+- **CDN 快取**：`api/index.js`、`api/events.js` 的 `Cache-Control` 從 `no-cache, no-store` 改成 `public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=600`；瀏覽器每次重新驗證，只有 Vercel CDN 快取 HTML 殼層，快取鍵含完整網址（含 query），`?event=`／搜尋參數的 OG 標籤仍正確。**代價**：HTML 改動上線後 CDN 最多約 60 秒才全面更新。
+- **驗證**：第一至三輪以 commit 訊息與程式碼整理，沒有重新跑 Lighthouse／PageSpeed，各項實際改善幅度沒有數字；第四輪（CLS、強制重排、列表分批）有實測，見上方「實測數字」。
+- **第五輪（2026/11/24，`67203b1`、`919520e`）**：
+  - `67203b1`（首頁）：`js/ui/grid.js` 的 `renderGrid()` 改成首批 `GRID_FIRST = 16` 張、之後每批 `GRID_CHUNK = 40`（IntersectionObserver，`root: #gridView`、`rootMargin: 0 0 1200px 0`，不支援時 `scheduleIdle` 備援），重繪用 `gridRenderToken` 取消排隊批次，卡片 markup 與 click 抽成 `buildGridCard()`；`js/core/main.js` 的 `loadFromSheet()` 把 `eventsTimestampPromise`／`eventRowsPromise` 搬到 `renderGrid`／`buildFilterOptions`／`renderFilterBar` 之後才建立（`applyEventsData()` 與 `?id=` 等活動資料的邏輯不變）；`api/index.js` 的 `Cache-Control` 改成 `public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=600`。
+  - `919520e`（活動頁）：`api/events.js` 的 `Cache-Control` 同樣從 `no-cache, no-store, must-revalidate` 改成上述值。**這支回傳的是 HTML 殼層（`events-app.html`＋OG 標籤＋SSR 清單），不是活動資料**；活動資料走 `/api/sheet?tab=events`，原本就有 `s-maxage=30`。快取鍵含完整網址（含 query），所以 `?event=`、`?q=`、`?view=calendar&day=…` 各自快取、OG 標籤不會互相污染；順帶讓帶 `?event=` 的分享連結與 SSR 清單的 Sheet 抓取 60 秒內只發生一次。代價同上：HTML 改動上線後最多約 60 秒才更新。
+  - **Lighthouse 實測（2026/11/24，Gill 提供的報告，手機／桌機）**：首頁 `/` 98／94（第五輪後）；`/?view=map` 76／93（判斷是雜訊或冷快取，同頁 TBT 曾在 290～790 ms 間跳動，建議連跑 2～3 次）；活動頁 `/events` 74／82、`?layout=list` 73／90、`?view=calendar` 70／91、`?view=calendar&day=2026-11-01` 68／88。**活動頁這組數字是在 `919520e` 之前量的，快取上線後沒有重量。**
+  - **為什麼活動頁手機只有 68～74**：TBT、CLS 都正常，是 LCP 被請求鏈拖住——手機 Lighthouse 是模擬慢速 4G（Moto G Power），LCP 看的是 HTML → JS 模組 → 活動資料（約 69 KiB）→ 渲染 → 圖片（月曆模式是文字，LCP 約 9.5～10.8 秒、沒有圖）這條鏈的深度，不是哪一支程式寫壞。LCP 計分是非線性的，這個區間省幾百毫秒分數幾乎不動。
+  - **月曆模式手機的強制重排約 100～200 ms**（`events.js` 約 1078／652／1084 行、`events-scroll.js` 約 31 行，另有一段報告沒指出來源的約 153 ms）；**沒有處理**，影響不大。
+  - **沒驗證的**：`/api/sheet?tab=events` 有沒有壓縮（`Content-Encoding`）——雲端沙盒連不到 kadotw.vercel.app，要在瀏覽器 Network 面板看 Response Headers。Vercel 通常會自動壓縮。
+- **未做**：`api/events.js` 伺服器端 LCP 圖片 preload、CSS 壓縮／內聯（無 build step）、Leaflet 延後載入（分享連結風險）、`cdn.sounova.com` 大圖（需確認 Cloudinary fetch 或改 Sheet 圖片）。
+- **評估過但沒做（2026/11/24 逐項看 PageSpeed 報告）**：
+  - **JS／CSS 壓縮**：報告估計首頁 JS 約 19.5 KiB（`main.js` 7.3、`map.js` 7.1、`utils.js` 5.2）、活動頁 JS 約 14 KiB（`events.js` 8.7、`utils.js` 5.2）、CSS 約 10 KiB（`events.css` 5.7、`style.css` 4.0），都是傳輸大小的估計值。目前沒有建置步驟，要在部署時加 esbuild 逐檔壓縮（不合併、保持 import 結構），並先確認 `api/*.js` 用 `fs` 讀 `app.html`／`events-app.html` 不受影響。
+  - **Leaflet 延後載入**：未使用 JS 約 34.5 KiB（`leaflet.js` 傳輸 41.4 KiB）。`initMap()` 本來就只在第一次切到地圖時呼叫（`main.js` 的 `setView`），結構上可行；但 `L.` 散在 `map.js`、`basemap.js` 十幾處，分享連結（`?id=`、搜尋參數）一進頁就要用地圖，仍得先載完。評估風險中低，收益只有沒點地圖的使用者。若要做，建議在「地圖」按鈕 `pointerdown` 或 `load` 後 idle 預載，避免第一次切地圖等待。
+  - **活動頁 LCP 圖片在初始 HTML 找不到**（卡片由 JS 渲染）：只能在 `api/events.js` 伺服器端放 `<link rel="preload" as="image">`，需要伺服器端讀 Sheet，屬架構級改動。
+  - **擋住算繪的 CSS**：手機 `events.css` 約 450 ms、`style.css` 約 150 ms；要拆出首屏 CSS 內嵌，效益約數十～數百 ms，未做。
+  - **卡片縮圖再省約 15 KiB**：調整 wsrv.nl 的品質與寬度參數即可，影響小，未做。
+  - **`fetchSheetCsv` 10 秒內共用回應**（解決上述機台資料重複請求）：檔案首頁也在用，未做。
+  - **第五輪（2026/11/24）逐頁看完 Lighthouse 後，還是沒做的**：`events.css` 拆出首屏 CSS 內嵌（手機約 300～450 ms，有 FOUC 風險，收益小）、圖片參數微調、JS／CSS 壓縮（要加建置步驟）、`preconnect` 調整（「未使用」是 crossorigin 判定問題）、Leaflet 延後載入（我曾高估它對 TBT 的影響；`/?view=map` 單獨不會開地圖，TBT 差異是雜訊）、月曆強制重排。Google Fonts 約 101 KiB「未使用 CSS」是誤報。
+
+### 載入效能再優化（v39 追加，PageSpeed 第二輪）
+
+- gtag.js 不再 `async` 直接載入，改在第一次 `pointerdown`／`keydown`／`scroll`／`touchstart` 或 `load` 後 3 秒才注入（`dataLayer`、`gtag('config')` 仍立即執行；`app.html`、`events-app.html` 同步）
+- Leaflet JS 改 `defer`、CSS 用 `media="print" onload` 非阻塞載入（含 `<noscript>`），並 `preconnect` unpkg；首頁 `app.html` 不再載入 `events.css`（原本放在裡面的 `.events-link` FAB 規則搬到 `css/style.css`）；`<div class="content">` 改 `<main class="content">`
+- `fetchSheetCsv()` 以 `inflightSheetFetches` 讓同一分頁同時發出的相同請求共用一個 promise（回傳 `res.clone()`，完成後清除）
+- CLS：`.filter-bar:empty::before` 預留 36px（篩選列資料載入前是空的，會把內容推下 38px）；`.logo-icon` 加明確寬高（桌機 44×148.5、手機 36×121.5）
+- forced reflow：`filter-widget.js` 的 `fitPanelWidth()` 不再在 `render()` 對每個面板呼叫，改成只在 `toggleDesktopPanel()` 打開面板時算一次
+- 無障礙：排序按鈕 `#sortBtn`（手機是純 icon）補 `<span class="visually-hidden">排序</span>`
+- 外站圖片經 wsrv.nl 縮成 WebP；Cloudinary、Google Drive、`cdn.sounova.com`（被 wsrv.nl 封鎖）、GIF 跳過；失敗退回原圖；Sheet 貼到已被 wsrv.nl 包過的網址會先還原（細節見「外站圖片縮圖代理」）
+- PageSpeed 實測（活動頁，代理上線後）：效能 18→31、LCP 15.5→5.3 秒、TBT 1,650→1,200 ms、CLS 0.593→0.282、傳輸量 40,553→15,287 KiB（取自 Gill 提供的報告）
+- **未解／待辦**：活動頁 LCP 圖片目前 `loading="lazy"` 且沒有 `fetchpriority`（資源載入延遲約 1.8 秒），要改成首排 eager 還沒做；活動頁拼貼圖片尚未預留尺寸（CLS 仍 0.28）；`cdn.sounova.com` 圖片（約 3 MB）被代理封鎖；TBT 仍約 1.1～1.2 秒；`events.css`（180 ms）與 `style.css` 仍阻塞算繪；對比度（a11y）不足仍未解（顏色調整已還原）；Gill 決定先不做 `content-visibility: auto`、CSS／JS 壓縮、Leaflet 點開地圖才載入、字型自架
+
+### 外站圖片縮圖代理（v39 新增，`js/shared/utils.js` 的 `driveUrlToImage()`）
+
+- 外站圖片（Sheet 存的仍是原網址）經 `https://wsrv.nl/` 縮成 800 寬 WebP（q75、不放大）；拼貼卡片傳 `width` 參數用 480，詳情彈窗與 lightbox 維持 800。
+- **跳過代理**：Cloudinary（另在轉換網址加 `c_limit`，小圖不放大）、Google Drive、`cdn.sounova.com`（被 wsrv.nl 以政策封鎖，回 400）、GIF。
+- 代理圖載入失敗時，會退回原網址重試一次；Sheet 裡如果貼的是已經被 wsrv.nl 包過的網址，會還原成原網址再處理。
+- **一鍵關閉**：把 `IMAGE_PROXY` 改成 `null`，全部回到原圖直連。`app.html`／`events-app.html` 另有 wsrv.nl 的 preconnect。
+- **風險**：圖片多一層第三方服務，wsrv.nl 掛掉或封鎖新網域時要靠上面的 fallback 與跳過清單處理。
+
+### 訪客計數 Worker 寫入限制（v38.1 新增，`scripts/worker.js`、`js/shared/visitor.js`）
+
+為了不讓 Cloudflare Workers KV 每日寫入額度被無效流量用掉：
+
+- **機器人／測速工具只讀不寫**：User-Agent 符合 `bot|crawl|spider|slurp|lighthouse|pagespeed|gtmetrix|headless|prerender|monitor` 的請求仍拿到目前人數，但不 +1。
+- **`/?peek=1`**：手動唯讀查詢，回應帶 60 秒 `Cache-Control`；`visitor.js` 在 `localhost`、`127.0.0.1`、`[::1]` 時自動加 `?peek=1`，本機測試不會增加人數。
+- **Origin 檢查**：請求的 `Origin` 不是 `https://kadotw.vercel.app`（直接打 Worker 網址的腳本、Vercel 預覽部署、區網 IP 測試）也只讀不寫。一般訪客每次載入仍 +1。
+- **Workers Logs**：`config/wrangler.toml` 加 `[observability]`，可在 Cloudflare 後台看每個請求的 User-Agent／Origin／IP，用來追之後的流量暴增。
+- **⚠️ 部署**：Worker 不隨 Vercel 走，`scripts/worker.js` 與 `wrangler.toml` 的改動要手動 `wrangler deploy` 才會生效。
+- **副作用**：換自訂網域後，Worker 內的 `SITE_URL` 必須同步改，否則所有訪客都會被當成非正式站來源、人數不再增加。
+- **v40 補充：額度與取捨**（成因推論與對話紀錄見 CLAUDE.md v40；下列免費額度數字憑記憶，以 Cloudflare 官方 KV limits 頁為準）
+  - 每次載入頁面 = 1 次 `get` + 1 次 `put`（`app.html`、`events-app.html` 都載 `visitor.js`）。KV 免費版寫入約 1,000 次／天、讀取約 10 萬次／天，每天 UTC 00:00（台灣 08:00）重置，所以瓶頸是寫入，約一天 1,000 次真人載入。
+  - 維持「每次載入 +1」，**不做**「同一瀏覽器一天只 +1」（`localStorage` 記日期、算過就改打 `?peek=1`）：曾實作一版，依 Gill 偏好在 commit 前還原。真人流量超過上限時的選項（都沒做）：「每 30 分鐘 +1」折衷、改用 Durable Objects 或 D1。
+  - 額度用完時：KV API 回 429；`visitor.js` 的 `catch` 把人數 banner 設成 `display:none`；`POST /report`（機台一鍵回報）要讀寫 KV，會失敗；Vercel 上的網站本體不受影響；免費版不會自動扣款，隔天重置。
+  - 部署：`cd config && npx wrangler deploy`（`wrangler.toml` 在 `config/`，`main = "../scripts/worker.js"`）。`wrangler login` 逾時就重跑並馬上授權，或改設環境變數 `CLOUDFLARE_API_TOKEN`（不要存進專案）。驗證：`curl "https://visitor-counter.gillsponge-601.workers.dev/?peek=1"` 連打兩次，`count` 應該一樣。
+
+### 機台回報 Discord 通知補作品與系列（v38.1 新增）
+
+回報按鈕多帶 `data-character`／`data-edition`，`submitMachineReport` 的 payload 一併送出；Worker `handleReport` 解析並限制長度，Discord embed 在有值時多顯示「作品」「系列」欄位。同樣需要重新 `wrangler deploy` 才會生效。
 
 ### GA4 自訂事件追蹤
 | 事件名稱 | 觸發時機 | 參數 |
@@ -358,6 +492,11 @@ cluster popup（同座標多機清單）另外有一層：先顯示「這裡有 
 - **v27 修正：24 小時制**——Google Sheet 儲存格原始格式是 12 小時制（例如 `2026/7/14 下午 8:33:00`），新增 `to24Hour()` 轉換函式並拿掉秒數；格式跟預期不符就直接回傳原字串，不讓「最後更新」整行消失。這個修正同時緩解了 `.report-link`/`.changelog-link` 因 `white-space: nowrap` 不縮小換行、壓力集中在日期文字上導致提早換行留白的問題，詳見 `CLAUDE.md`
 - **v32.1 新增：跨分頁比較**——`js/main.js`（`app.html`）、`js/events-header.js`（`events.html`）都改成同時 fetch 機台分頁（R 欄）跟活動分頁（P 欄）兩個時間戳，各自轉成可比較的 `Date`（`parseUpdateDate()`），取較新的一個顯示。任一格格式不符、或活動分頁 fetch 失敗，都 fallback 回只信任機台分頁 R 欄（跟 v32.1 之前行為一致），不會讓「最後更新」整個消失；`events-header.js` 原本就不 import `main.js`（見「為什麼是獨立頁面」），這裡是各自重複一份同樣的比較邏輯，延續專案既有「各檔案自帶所需常數/邏輯」慣例，詳見 `CLAUDE.md`
 
+### v36 追加：三個 bug fix
+- **Mobile 最後更新列被蓋住**：filter-bar 非同步填入後 `#topBar` 變高，但 `--top-bar-height` 停在初次量測值；`scroll.js` 匯出 `updateTopBarHeightExternal()`，`main.js` `loadFromSheet()` 在 `renderFilterBar()` 後補量一次。
+- **排序初始順序錯、重整才對**：未確認根因；推測為 Sheet CSV 被瀏覽器快取，CSV fetch 一律 `cache: 'no-store'`。
+- **Mobile 不另開分頁**：活動詳情「相關機台」連結只有桌機（`!isMobileFilterLayout()`）才 `target="_blank"`。
+
 ### Skeleton 載入占位（v36.1 新增）
 - **範圍**：機台首頁列表（`#grid`）、地圖模式桌機側邊欄／手機 bottom sheet 清單（`#locationList`）、活動頁「總覽·拼貼格狀」（`#eventsCollageGrid`）／「總覽·列表」（`#eventsCollageList`）／月曆（`#eventsDayGrid`）。地圖本身（Leaflet 圖磚）不做 skeleton。
 - **標記位置**：直接寫在 `app.html`／`events-app.html` 裡（不是 JS 產生），首次繪製就看得到；真實內容渲染時 `innerHTML` 整段覆蓋，不需要額外的顯示／隱藏狀態。
@@ -373,7 +512,7 @@ cluster popup（同座標多機清單）另外有一層：先顯示「這裡有 
 - **動機**：實測直連 Google Sheet 公開 CSV 回應時間從 0.3 秒到 8 秒以上都有（含一次 307 轉址），初次載入快慢完全取決於 Google 當下狀況。
 - **`api/sheet.js` 快取中繼**：`/api/sheet?tab=machines|events`（白名單分頁，其他值回 400），伺服器端抓 Google Sheet CSV 後回傳，`Cache-Control: s-maxage=30, stale-while-revalidate=300`——30 秒內直接吃 Vercel CDN 快取；過期後 5 分鐘內先回舊的、背景更新。資料從 Sheet 修改到網站顯示最多晚約 30 秒～5 分鐘。抓取失敗回 502 且 `no-store`，不快取失敗結果。
 - **`fetchSheetCsv(tab, googleUrl)`（`js/shared/utils.js`）**：先打 `/api/sheet`，`res.ok` 且 `content-type` 含 `text/csv` 才採用，否則（失敗、本機 server 沒有 `/api`、回傳 SPA fallback 的 HTML）退回直連 Google（原本的 `cache: 'no-store'` 行為）；中繼掛掉不影響網站。`main.js`／`events-data.js`／`machines-data.js`／`events-header.js` 都改用它。
-- **機台頁渲染順序**：`loadFromSheet()` 把活動分頁的兩個請求（「最後更新」時間戳、`loadEvents()` 完整活動資料）跟機台請求同時發出，但列表只等機台 CSV 就 `renderGrid()`。活動資料回來後才補上 `loc.eventMatch`（詳情彈窗標題連結點擊當下才讀）、拿掉備註的【不連結活動】標記（要先比對再拿掉）、活動分頁較新時換掉「最後更新」文字（先顯示機台分頁自己的時間）。`?id=` 單一機台分享連結會立刻開詳情彈窗，這個情況仍等活動資料載完。
+- **機台頁渲染順序**：`loadFromSheet()` 先只等機台 CSV 就 `renderGrid()`；活動分頁的兩個請求（「最後更新」時間戳、`loadEvents()` 完整活動資料）**v39 第五輪（`67203b1`）起改成列表渲染完才發出**（原本跟機台請求同時發出，會跟機台 CSV 搶頻寬；活動 CSV 約 69 KiB）。活動資料回來後才補上 `loc.eventMatch`（詳情彈窗標題連結點擊當下才讀）、拿掉備註的【不連結活動】標記（要先比對再拿掉）、活動分頁較新時換掉「最後更新」文字（先顯示機台分頁自己的時間）。`?id=` 單一機台分享連結會立刻開詳情彈窗，這個情況仍等活動資料載完。
 
 ### 地點數量顯示
 - Toolbar：`74 個地點`（數字青色 `#00c2a8`，20px bold；「個地點」文字同為 20px regular）

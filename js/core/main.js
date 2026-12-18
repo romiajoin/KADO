@@ -5,7 +5,7 @@
 // 同時同步 grid 跟地圖」的協調中心。
 // =============================================
 
-import { getDeviceType, driveUrlToImage, buildLastUpdatedText, fetchSheetCsv, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, machineReportButtonsHtml, submitMachineReport, machineReportedText } from '../shared/utils.js';
+import { getDeviceType, driveUrlToImage, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, machineReportButtonsHtml, submitMachineReport, machineReportedText, matchesSearch } from '../shared/utils.js';
 import { loadEvents } from './events-data.js';
 import { matchMachineToEventRow, machineTitleHtml, stripNoEventLinkTag } from './event-match.js';
 import { renderGrid, sortLocations, getEndingBadge } from '../ui/grid.js';
@@ -148,7 +148,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           const lastUpdatedText = buildLastUpdatedText(machineLastUpdatedRaw, eventsRaw);
           ['lastUpdated', 'listLastUpdated'].forEach(id => {
             const el = document.getElementById(id);
-            if (el) el.textContent = lastUpdatedText;
+            if (el) renderLastUpdated(el, lastUpdatedText);
           });
         };
         setLastUpdated('');
@@ -379,13 +379,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           const selected = filterState[cfg.key];
           return selected.length === 0 || selected.includes(loc[cfg.field]);
         });
-        const matchKw = !kw ||
-          loc.name.toLowerCase().includes(kw) ||
-          loc.addr.toLowerCase().includes(kw) ||
-          loc.city.toLowerCase().includes(kw) ||
-          loc.venue.toLowerCase().includes(kw) ||
-          loc.character.toLowerCase().includes(kw) ||
-          loc.edition.toLowerCase().includes(kw);
+        const matchKw = matchesSearch(kw, [loc.name, loc.addr, loc.city, loc.venue, loc.character, loc.edition]);
         return matchFilters && matchKw;
       });
       currentFiltered = sortLocations(currentFiltered);

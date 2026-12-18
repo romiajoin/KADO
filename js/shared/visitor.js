@@ -18,6 +18,7 @@ async function loadVisitorCount() {
   } catch (e) {
     // API 失敗時整個收起（display:none），不佔用版面空間
     document.getElementById('visitorBanner').style.display = 'none';
+    document.documentElement.style.setProperty('--banner-h', '0px'); // 桌機側邊欄跟著上移（見 style.css「主導覽」）
   }
 }
 // 訪客人數不影響首屏：等頁面 load 完、主執行緒閒下來再抓，避免這條請求（含 Worker 冷啟動）

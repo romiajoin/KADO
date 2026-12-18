@@ -2,7 +2,7 @@
 
 import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox } from '../../shared/utils.js';
 import { getEndingBadge } from '../../shared/utils.js';
-import { TW_CITY_ORDER } from '../../shared/utils.js';
+import { TW_CITY_ORDER, matchesSearch } from '../../shared/utils.js';
 import { haversineKm } from '../../shared/utils.js';
 import { driveUrlToImage } from '../../shared/utils.js';
 import { EVENT_CATEGORIES, loadEvents, allEvents, eventsLoaded, eventsLoadFailed } from '../../core/events-data.js';
@@ -83,11 +83,7 @@ function visibleEvents() {
       && (!eventsTimeFilter.ongoingOnly || (ev.start <= today && ev.end >= today))
       // 機台篩選：檢查是否有相關機台
       && (!eventsMachineFilter.onlyWithMachines || findRelatedMachines(ev, allMachines, [ev]).length > 0)
-      && (!kw
-        || (ev.title || '').toLowerCase().includes(kw)
-        || (ev.characters || []).some((c) => c.toLowerCase().includes(kw))
-        || (ev.city || '').toLowerCase().includes(kw)
-        || (ev.venue || '').toLowerCase().includes(kw)));
+      && matchesSearch(kw, [ev.title, ...(ev.characters || []), ev.city, ev.venue]));
 }
 
 let groupKeyMap = null;
@@ -1007,8 +1003,17 @@ function openGroupFromKey(key, source) {
   const group = findGroupByKey(key);
   if (!group) return;
   state.selectedGroupKey = key;
-  renderAll();
+  syncSelectedCards();
   openEventDetailModal(group, source);
+}
+
+// 開關詳情 Modal 只需要更新選取樣式，不能呼叫 renderAll()：拼貼格／列表是分批渲染，
+// 整份重畫會只剩第一批卡片，內容高度縮短、背景捲動位置就跑掉了。
+// 拼貼格卡片沒有選取樣式，所以只處理月曆橫幅。
+function syncSelectedCards() {
+  document.querySelectorAll('#eventsDayGrid .events-bar').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.groupKey === state.selectedGroupKey);
+  });
 }
 
 const MIN_MONTH = new Date(2026, 4, 1);
@@ -1426,13 +1431,13 @@ function closeEventDetailModal(e) {
   state.selectedGroupKey = null;
   openModalState = null;
   // day-events-panel 的卡片清單是 openDayEventsPanel() 渲染一次、之後只用點擊
-  // handler 手動切換 .selected（見該函式，不整份重繪），renderAll() 只會重畫
-  // 月曆/總覽本身，不會碰到 #dayEventsBody 這份既有的 DOM——關閉詳情 Modal 時
+  // handler 手動切換 .selected（見該函式，不整份重繪），syncSelectedCards() 只處理
+  // 月曆橫幅，不會碰到 #dayEventsBody 這份既有的 DOM——關閉詳情 Modal 時
   // 這裡也要手動清掉 .selected，不然點過的那張卡片會一直帶著藍色外框，
   // 即使 state.selectedGroupKey 已經重設成 null 也不會反映到畫面上。
   document.getElementById('dayEventsBody')?.querySelectorAll('.loc-card-grid.selected')
     .forEach((c) => c.classList.remove('selected'));
-  renderAll();
+  syncSelectedCards();
   gtag('event', 'events_detail_close', { method: e ? 'backdrop_click' : 'x_button', device: getDeviceType() });
 }
 

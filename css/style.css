@@ -414,7 +414,7 @@
 
     /* ===== Grid View ===== */
     #gridView {
-      width: 100%; height: 100%; overflow-y: auto; padding: 8px 20px 20px 24px;
+      width: 100%; height: 100%; overflow-y: auto; padding: 4px 20px 20px 24px; /* 上方 4px：篩選列本身已有下間距（手機版由下方 media query 另外補 top-bar 高度） */
       display: none;
       overscroll-behavior-y: contain; /* 避免跟手機瀏覽器原生下拉手勢打架 */
     }
@@ -826,14 +826,17 @@
     /* ===== 回到頂端按鈕（js/shared/back-to-top.js）===== */
     .back-to-top {
       position: fixed; left: 50%; bottom: 24px; /* 置中：離右下角 FAB 夠遠不易誤觸；展開時從中心向兩側長 */
-      height: 44px; min-width: 44px; padding: 0 10px; gap: 0; border-radius: 9999px;
+      height: 52px; min-width: 52px; padding: 0 14px; gap: 0; border-radius: 9999px;
       display: flex; align-items: center; justify-content: center;
-      background: var(--fill-white); color: var(--fill-black);
-      border: 1px solid var(--fill-gray-16); box-shadow: 0 4px 16px rgba(0,0,0,0.16);
+      /* 樣式跟原本右下角「活動情報」FAB 一樣：藍色漸層底、白色圖示文字、藍色陰影 */
+      background: linear-gradient(180deg, rgba(0, 102, 255, 0.4) 0%, #0066FF 100%);
+      backdrop-filter: blur(4px);
+      color: var(--fill-white);
+      border: none; box-shadow: 0 8px 20px rgba(0, 102, 255, 0.35);
       cursor: pointer; white-space: nowrap; overflow: hidden;
       z-index: 900; /* 低於 modal／filter sheet（2200 以上） */
       opacity: 0; transform: translateX(-50%) translateY(8px); pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s, color 0.15s, gap 0.15s ease, padding 0.22s ease;
+      transition: opacity 0.2s, transform 0.2s, box-shadow 0.15s ease, gap 0.15s ease, padding 0.22s ease;
     }
     .back-to-top.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
     .back-to-top svg { flex-shrink: 0; }
@@ -844,7 +847,7 @@
     }
     /* 桌機（有 hover）：跟右下角 FAB 一樣，hover 時展開成「箭頭＋回到頂部」；觸控裝置維持純圓形按鈕 */
     @media (hover: hover) and (min-width: 992px) {
-      .back-to-top:hover { color: var(--fill-blue); gap: 8px; padding: 0 16px; }
+      .back-to-top:hover { gap: 8px; padding: 0 20px; box-shadow: 0 10px 26px rgba(0, 102, 255, 0.45); }
       .back-to-top:hover .back-to-top-label { max-width: 96px; opacity: 1; transition: max-width 0.22s ease, opacity 0.15s ease 0.05s; }
     }
 
@@ -870,7 +873,7 @@
       }
       .view-btn .label { display: none; }
       .view-btn { padding: 8px 16px; }
-      header { padding: 4px 16px 0px 8px; justify-content: flex-start; gap: 16px; }
+      header { padding: 12px 16px 0px 16px; justify-content: flex-start; gap: 16px; }
       .header-info { display: none; }
       .header-right .report-link,
       .header-right .changelog-link,
@@ -1030,78 +1033,155 @@
 }
 .load-retry-btn:hover { opacity: 0.85; }
 
-/* ===== 右下角浮動按鈕 .events-link（首頁→活動、活動頁→地圖共用；原在 events.css） ===== */
-.events-link {
+/* ===== 主導覽（機台｜活動）=====
+   取代原本右下角的 .events-link FAB。兩頁（app.html／events-app.html）各放一個 <nav class="app-nav">，
+   必須是 body 直接子元素（原因同原 FAB：#topBar 手機版有 will-change:transform，放進去 fixed 會相對它定位）。
+   ≤991px（手機＋平板直向）：貼底整條分頁列。≥992px（桌機＋平板橫向）：左側 112px 圖示欄，
+   欄內除了兩個分頁，也放 logo、回報表單、關於 KADO、最後更新（沿用 header 內既有元素，用 fixed 定位搬進欄內，
+   這樣 JS 綁定的 #lastUpdated／#changelogLinkDesktop／.report-link 都不用動）。 */
+:root { --bottom-nav-h: 0px; --side-nav-w: 0px; }
+
+.app-nav {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 500;
-  display: inline-flex;
+  z-index: 600;
+  display: flex;
+  background: var(--fill-white);
+}
+.app-nav-item {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-
-  gap: 0;
-  width: 52px;
-  height: 52px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(0, 102, 255, 0.4) 0%, #0066FF 100%);
-  backdrop-filter: blur(4px);
-  color: var(--fill-white);
+  color: var(--fill-black);
+  font-weight: 400;
   text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  flex-shrink: 0;
-  box-shadow: 0 8px 20px rgba(0, 102, 255, 0.35);
-  transition: width 0.22s ease, padding 0.22s ease, background 0.15s ease, box-shadow 0.15s ease, gap 0.15s ease;
+  transition: color 0.15s, background 0.15s;
+}
+.app-nav-item svg { width: 24px; height: 24px; flex-shrink: 0; }
+/* 選中項目沿用原 FAB 的漸層底色 */
+.app-nav-item[aria-current="page"] {
+  color: var(--fill-blue); font-weight: 700; pointer-events: none;
+  background: var(--fill-blue-8);
+}
+@media (hover: hover) {
+  .app-nav-item:hover { color: var(--fill-blue); }
 }
 
-/* 手機／平板地圖模式：FAB 固定右下角常跟 Leaflet 內建控制項或展開的 bottom sheet
-   內容卡在一起（sidebar 在這個斷點下變成貼底 fixed 全寬 bottom sheet），且地圖模式
-   本身已經有明確的返回列表視圖入口（view-toggle），不缺這顆固定入口，故隱藏。
-   桌機地圖模式（見下方 min-width:992px）則保留顯示——桌機側邊欄是常駐在左側的
-   400px 面板，不會跟右下角的 FAB 互相遮擋。 */
+/* 桌機側欄專用元素（logo／回報表單／關於／最後更新）的圖示，手機不顯示 */
+.rail-icon { display: none; }
+/* 未選的分頁用外框（outlined）圖示，目前所在頁面換實心（filled） */
+.app-nav-item .ic-f { display: none; }
+.app-nav-item[aria-current="page"] .ic-o { display: none; }
+.app-nav-item[aria-current="page"] .ic-f { display: inline; }
+
 @media (max-width: 991px) {
-  body.map-view .events-link {
-    display: none;
+  :root { --bottom-nav-h: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  /* 內容區整個縮短到分頁列上方（列表捲動容器、地圖、活動頁都跟著縮） */
+  body { padding-bottom: var(--bottom-nav-h); }
+  .app-nav {
+    left: 0; right: 0; bottom: 0;
+    height: var(--bottom-nav-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--fill-gray5);
   }
+  .app-nav-item { flex: 1; gap: 2px; font-size: 12px; margin: 8px 8px; border-radius: 16px; }
+  /* 手機／平板直向：被選的分頁只靠藍色圖示和文字區分，不要淺藍底色 */
+  .app-nav-item[aria-current="page"] { background: none; }
+  /* 回報表單／關於 KADO：手機與直向平板也放進分頁列（沿用 .report-link／#changelogLinkMobile 讓 GA 與彈窗綁定不變），要蓋掉它們原本的底線文字連結樣式 */
+  .app-nav .app-nav-extra { text-decoration: none; white-space: nowrap; color: var(--fill-black); }
+  .app-nav .app-nav-extra:hover { color: var(--fill-black); }
+  /* 地圖模式 bottom sheet 貼在分頁列上方（高度計算見 js/ui/map.js levelHeightPx） */
+  .sidebar { bottom: var(--bottom-nav-h); }
+  /* 回到頂端按鈕不要蓋到分頁列 */
+  .back-to-top { bottom: calc(var(--bottom-nav-h) + 16px); }
+  /* 列表模式往下滑時，分頁列跟頂端列一起收起（綁在 .top-bar.bar-hidden 上，不另外寫滑動偵測）；
+     地圖模式維持常駐，因為 bottom sheet 是貼在分頁列上方 */
+  body:not(.map-view) .app-nav { transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); will-change: transform; }
+  body:not(.map-view):has(.top-bar.bar-hidden) .app-nav { transform: translateY(100%); }
+  /* 分頁列收起後，body 底部為它預留的空間也一起收掉，不然列表下方會露出一條灰底 */
+  body:not(.map-view) { transition: padding-bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+  body:not(.map-view):has(.top-bar.bar-hidden) { padding-bottom: 0; }
+  /* 回到頂端按鈕跟著降到畫面底部，分頁列再出現時升回去 */
+  body:not(.map-view) .back-to-top { transition: opacity 0.2s, transform 0.2s, bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease, gap 0.15s ease, padding 0.22s ease; }
+  body:not(.map-view):has(.top-bar.bar-hidden) .back-to-top { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* 桌機地圖模式下 FAB 保留顯示，但 Leaflet 預設控制項（attribution 等）z-index 是 1000，
-   FAB 平常（列表模式／events.html）維持 z-index:500 就好，這裡地圖模式下額外拉高，
-   避免跟疊在同個右下角的 Leaflet attribution 互相蓋住。 */
 @media (min-width: 992px) {
-  body.map-view .events-link {
-    z-index: 1100;
+  /* 桌機的回報表單／關於 KADO 已在左側欄（.header-right 內那兩顆），分頁列裡的是手機／平板用的 */
+  .app-nav .app-nav-extra { display: none; }
+  :root { --side-nav-w: 112px; --banner-h: 32px; }
+  body { padding-left: var(--side-nav-w); }
+  /* 「已經有 N 人來找過抽卡機」橫幅往左延伸到畫面最左邊，側欄從橫幅下方開始。
+     高度固定成 --banner-h，側欄才能對齊；橫幅被 visitor.js 隱藏時 --banner-h 會被設成 0 */
+  .top-bar .visitor-banner {
+    height: var(--banner-h); padding-top: 0; padding-bottom: 0;
+    margin-left: calc(-1 * var(--side-nav-w));
+    position: relative; z-index: 700;
   }
-}
-
-.events-link svg { flex-shrink: 0; }
-
-.events-link .events-label {
-  display: inline-block;
-  max-width: 0;
-  font-size: 14px;
-  font-weight: 500;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-width 0.22s ease, opacity 0.15s ease;
-}
-
-@media (hover: hover) and (min-width: 992px) {
-  .events-link:hover {
-    width: auto;
-    padding: 16px;
-    gap: 8px;
-    background: linear-gradient(180deg, rgba(0, 102, 255, 0.4) 0%, #0066FF 100%);
-    backdrop-filter: blur(4px);
-    box-shadow: 0 10px 26px rgba(0, 102, 255, 0.45);
+  .app-nav {
+    background: var(--fill-gray6);
+    top: var(--banner-h); bottom: 0; left: 0;
+    width: var(--side-nav-w);
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-top: 112px; /* 上方留給 logo */
   }
-
-  .events-link:hover .events-label {
-    max-width: 156px;
-    opacity: 1;
-    transition: max-width 0.22s ease, opacity 0.15s ease 0.05s;
+  .app-nav-item {
+    width: 72px; height: 72px;
+    gap: 8px; font-size: 14px;
+    border-radius: 16px;
   }
+  .app-nav-item svg { width: 24px; height: 24px; }
+
+  /* header 在桌機只剩檢視切換鈕；其餘元素搬進左側欄。
+     header／.toolbar／.header-right 在桌機改成 display: contents，讓「搜尋框｜筆數｜列表地圖切換」
+     併成 .top-bar 這個 grid 的同一列（原本切換鈕自己佔一列，上方空一大塊）；
+     .top-bar 其餘子元素（橫幅、篩選列、活動頁的週列等）維持整列寬 */
+  .top-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 16px;
+  }
+  .top-bar > * { grid-column: 1 / -1; }
+  .top-bar > header,
+  .top-bar > .toolbar,
+  .header-right { display: contents; }
+  .top-bar .search-box-desktop { grid-column: 1; grid-row: 2; margin: 20px 0 16px 20px; }
+  .top-bar .count-badge { grid-column: 2; grid-row: 2; justify-self: start; align-self: center; margin: 20px 0 16px; }
+  .top-bar .header-right .view-toggle { grid-column: 4; grid-row: 2; align-self: center; margin: 20px 20px 16px 0; }
+  .header-right .header-divider { display: none; }
+  header .logo {
+    position: fixed; z-index: 650;
+    top: calc(var(--banner-h) + 20px); left: 0; width: var(--side-nav-w);
+    justify-content: center;
+  }
+  /* 桌機側欄用上圖下字的 logo（app.html／events-app.html 的 <picture> 在 ≥992px 換成 logo-stacked.svg） */
+  header .logo-icon { width: 72px; height: auto; aspect-ratio: 140 / 122; }
+  .header-right .report-link,
+  .header-right .changelog-link {
+    position: fixed; z-index: 650;
+    left: 20px; width: 72px; height: 72px; gap: 8px; border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 400; line-height: 1.2; text-align: center; text-decoration: none;
+    color: var(--fill-black); background: none; border: 0;
+    transition: color .15s, background .15s;
+  }
+  /* 緊接在機台／活動後面，同一組分頁（起點 112px + 每個 72px + 間距 16px） */
+  .header-right .report-link { top: calc(var(--banner-h) + 288px); }
+  .header-right .changelog-link { top: calc(var(--banner-h) + 376px); }
+  .header-right .report-link:hover,
+  .header-right .changelog-link:hover { color: var(--fill-blue); }
+  .header-right .rail-icon { display: block; width: 24px; height: 24px; } /* 跟機台／活動分頁同款：圖示在上、文字在下 */
+  .header-right .header-info {
+    position: fixed; z-index: 650;
+    left: 0; bottom: 20px; width: var(--side-nav-w); padding: 0 8px;
+    font-size: 12px; line-height: 1.3; text-align: center; color: var(--fill-gray-64);
+  }
+  /* 最後更新拆成三行：標題／日期／時間（冒號不顯示），由 utils.js renderLastUpdated 產生 */
+  .header-right .header-info .lu-label,
+  .header-right .header-info .lu-date,
+  .header-right .header-info .lu-time { display: block; }
+  .header-right .header-info .lu-colon { display: none; }
 }

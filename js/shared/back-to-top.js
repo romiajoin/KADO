@@ -18,7 +18,7 @@ if (targets.length) {
   btn.type = 'button';
   btn.className = 'back-to-top';
   btn.setAttribute('aria-label', '回到頂端');
-  btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></svg><span class="back-to-top-label">回到頂部</span>';
+  btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M450-686 223-459q-9 9-21 9t-21-9q-9-9-9-21t9-21l278-278q5-5 10-7t11-2q6 0 11 2t10 7l278 278q9 9 9 21t-9 21q-9 9-21 9t-21-9L510-686v496q0 13-8.5 21.5T480-160q-13 0-21.5-8.5T450-190v-496Z"/></svg><span class="back-to-top-label">回到頂部</span>';
   document.body.appendChild(btn);
 
   // 容器被 hidden／display:none（切換檢視模式）時 offsetParent 為 null，視為不在畫面上

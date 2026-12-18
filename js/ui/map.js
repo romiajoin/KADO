@@ -666,7 +666,10 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       // 完整展開最高只能頂到篩選列下緣，不能蓋住搜尋框／篩選器
       const filterBar = document.getElementById('filterBar');
       const topLimit = filterBar ? filterBar.getBoundingClientRect().bottom + 8 : window.innerHeight * 0.3;
-      return Math.max(window.innerHeight - topLimit, window.innerHeight * 0.4);
+      // sheet 貼在底部分頁列（.app-nav）上方，可用高度要扣掉分頁列
+      const appNav = document.querySelector('.app-nav');
+      const navH = appNav && isMobileMapLayout() ? appNav.getBoundingClientRect().height : 0;
+      return Math.max(window.innerHeight - navH - topLimit, window.innerHeight * 0.4);
     }
 
     export function initBottomSheet() {

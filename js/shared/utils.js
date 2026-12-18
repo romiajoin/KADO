@@ -10,6 +10,19 @@ export const TW_CITY_ORDER = [
   '金門縣', '連江縣',
 ];
 
+// 搜尋比對用：忽略大小寫與全半形，「臺」「台」視為同一個字
+function normalizeSearchText(text) {
+  return String(text || '').normalize('NFKC').toLowerCase().replace(/臺/g, '台');
+}
+
+// 空格分隔的多個關鍵字要全部命中（AND），每個關鍵字可以落在不同欄位
+export function matchesSearch(keyword, fields) {
+  const terms = normalizeSearchText(keyword).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const values = fields.map(normalizeSearchText);
+  return terms.every((term) => values.some((value) => value.includes(term)));
+}
+
 export function isStandaloneMode() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 }
@@ -210,6 +223,22 @@ export function buildLastUpdatedText(machineRaw, eventsRaw) {
     lastUpdated = eventsRaw;
   }
   return lastUpdated ? '最後更新：' + to24Hour(lastUpdated) : '社群共建 · 持續更新';
+}
+
+// 把「最後更新」文字寫進元素。桌機側欄的 #lastUpdated 拆成「最後更新／日期／時間」三段（各自一行、置中，
+// 冒號只在 CSS 沒隱藏時才看得到——見 style.css「主導覽」）；其他元素（手機列表上方那行）維持原本單行純文字。
+export function renderLastUpdated(el, text) {
+  const prefix = '最後更新：';
+  if (el.id !== 'lastUpdated' || !text.startsWith(prefix)) { el.textContent = text; return; }
+  const [date, ...time] = text.slice(prefix.length).split(' ');
+  el.replaceChildren();
+  [['lu-label', '最後更新'], ['lu-colon', '：'], ['lu-date', date], ['lu-time', time.join(' ')]].forEach(([cls, t]) => {
+    if (!t) return;
+    const span = document.createElement('span');
+    span.className = cls;
+    span.textContent = t;
+    el.append(span);
+  });
 }
 
 // Lightbox（圖片放大)核心開關邏輯：main.js（機台頁）／events.js（活動頁）原本各自

@@ -24,7 +24,7 @@ const LIST_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-list-og.png`; // d
 const CALENDAR_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-calendar-og.png`; // e
 const DAY_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-day-og.png`; // f
 
-const TITLE = '動漫快閃店・展覽・CAFÉ・特典活動情報｜KADO！';
+const TITLE = 'KADO!｜動漫快閃店・展覽・CAFÉ・特典活動情報';
 const DESCRIPTION = '動漫快閃店、展覽、CAFÉ / 餐廳 、特典活動、路跑、聯名活動、音樂會 / 演唱會、實境解謎，持續更新中！';
 
 // 跟 js/events-data.js 的 EVENTS_SHEET_CSV_URL 是同一份，兩邊各自獨立宣告
