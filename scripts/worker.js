@@ -7,7 +7,7 @@
 
 // 分享連結網址的來源網域，跟 api/index.js／api/share.js 的 SITE_URL 是同一份，各自獨立宣告
 // （這支是 Cloudflare Worker，跟 Vercel serverless function 沒有共用的地方可以 import）
-const SITE_URL = 'https://kadotw.vercel.app';
+const SITE_URL = 'https://kadotw.app';
 
 // 機台狀態回報：收到後打一次 Discord webhook 通知（env.DISCORD_WEBHOOK_URL，
 // 用 `wrangler secret put DISCORD_WEBHOOK_URL` 設定，不寫進這支檔案或 wrangler.toml）。

@@ -244,7 +244,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 
 實際 deploy 前記得先確認 `git status` 的所有修改都是預期中的、再 `./push.sh`。
 
-- 網站：https://kadotw.vercel.app/
+- 網站：https://kadotw.app/
 - Repo：https://github.com/romiajoin/KADO
 - Google Analytics：`G-1G91M8FLWQ`
 

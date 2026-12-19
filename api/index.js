@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SITE_URL = 'https://kadotw.vercel.app';
+const SITE_URL = 'https://kadotw.app';
 const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/og.png`; // a：grid 檢視（含搜尋結果）預設圖
 const MAP_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/map-og.png`; // b：map 檢視（含搜尋結果）預設圖
 const TITLE = 'KADO！抽卡機在哪';

@@ -14,7 +14,7 @@
 //      沒湊滿四張就退回該情境的預設圖。
 //   2. 「這個情境的預設圖」——c／d／e／f 四張，見 pickShareImage() 的說明。
 
-const SITE_URL = 'https://kadotw.vercel.app';
+const SITE_URL = 'https://kadotw.app';
 
 // 跟 api/events.js 的四張預設圖是同一份，各自獨立宣告：
 //   c＝總覽·拼貼格（也是不認得 from 值時的最終 fallback）　d＝總覽·列表

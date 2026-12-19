@@ -23,7 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SITE_URL = 'https://kadotw.vercel.app';
+const SITE_URL = 'https://kadotw.app';
 
 // 四種「純預設狀態」各自一張預覽圖（沒有 ?event=、沒有搜尋/篩選時才會用到）：
 //   c＝總覽·拼貼格（也是完全沒帶任何參數時的最終 fallback）
