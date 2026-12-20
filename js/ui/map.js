@@ -1,14 +1,10 @@
 // =============================================
-// map.js — 地圖核心：Leaflet 地圖／marker／cluster popup／桌面側邊欄／手機 bottom sheet
+// map.js — 地圖核心：Leaflet 地圖／marker／cluster popup／桌面側邊欄
 // 拆分階段四（最後一塊）：這是牽連最廣的一塊，幾乎被 grid／sort／filters 都摸過。
 //
-// 這裡把原本分散在檔案兩端的「地圖渲染」跟「mobile bottom sheet 手勢」（SHEET_PEEK_RATIO／
-// levelHeightPx／initBottomSheet，原本在檔案最尾端、離主要地圖邏輯很遠）合併搬到一起，
-// 因為它們本來就是同一個子系統（都在讀寫 sheetLevel），分開放反而更難懂。
-//
-// main.js 還留著 prevSearchKw／sheetLevelBeforeSearch 這兩個「搜尋還原用」的狀態——
-// 雖然名字裡有 sheet，但只有 applyFilters 會碰，跟這裡的 sheetLevel／sheetLoc 不是同一組,
-// 所以沒有跟著搬過來。
+// 手機（≤991px）的地圖 UI 在 v42 改成「底部卡片輪播＋摘要 sheet」，整塊搬到 map-mobile.js；
+// 原本的 peek／mid／full 三段式 bottom sheet（SHEET_PEEK_RATIO／levelHeightPx／initBottomSheet）已移除。
+// 這裡的 marker click、點地圖空白處、資料重畫在手機上都轉交給 map-mobile.js 的 onMobile*。
 // =============================================
 
 import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, CLOSE_BTN_ICON_SVG, machineReportButtonsHtml } from '../shared/utils.js';
@@ -17,6 +13,7 @@ import { driveUrlToImage } from '../shared/utils.js';
 import { allLocations, currentFiltered } from '../core/main.js';
 import { machineTitleHtml } from '../core/event-match.js';
 import { addBasemap } from './basemap.js';
+import { initMobileMapUi, onMobileDataChanged, onMobileMarkerClick, onMobileEmptyMapTap, resetMobileMapUi } from './map-mobile.js';
 
 window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態產生的 onclick="closeDetailPanel(...)" 用
 
@@ -25,7 +22,11 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
     let markerByLocId = {}; // loc.id -> 該機台所屬的 marker（同座標多機共用一個 marker，供列表點擊時對照用）
     let lastSelectedLocId = null; // 關閉詳情、回到列表時，捲到「最後」選中那台的卡片位置（會隨切換不斷更新，不是最一開始點的那張）
     let currentMapData = []; // 目前地圖上繪製的資料集（給側邊欄「預設列表」使用，篩選變動時同步更新）
-    let anyPopupOpen = false; // 目前地圖上是否有任何 cluster popup 開著（手機點地圖空白處要不要收合 sheet 會用到）
+    let desktopDetailOpen = false; // 桌機側欄正在顯示某台詳情（GA detail_panel_close 用）
+    let anyPopupOpen = false; // 目前地圖上是否有任何 cluster popup 開著（桌機）
+
+    // 給 map-mobile.js 用：目前畫在地圖上的資料集（篩選後）
+    export function getCurrentMapData() { return currentMapData; }
     // 地圖 marker 用的圖示（與既有 type-badge 同一套 path，白色描邊圓形，跟 OSM 底圖圖示做出區隔）
     const MARKER_ICON_SVG = {
       '相卡機': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M480-264q72 0 120-49t48-119q0-69-48-118.5T480-600q-72 0-120 49.5T312-432q0 70 48 119t120 49Zm0-72q-42 0-69-27t-27-68q0-40 27-68.5t69-28.5q42 0 69 28.5t27 68.5q0 41-27 68t-69 27ZM168-144q-29 0-50.5-21.5T96-216v-432q0-29 21.5-50.5T168-720h120l50-67q11-14 26-21.5t32-7.5h168q17 0 32 7.5t26 21.5l50 67h120q30 0 51 21.5t21 50.5v432q0 29-21 50.5T792-144H168Z"/></svg>',
@@ -86,7 +87,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       // 點地圖空白處收回 sheet／側邊欄：桌機一律收回；手機只有「有東西可以收」（正在看詳情，或有 popup
       // 開著）才動作，單純瀏覽列表時點地圖空白處不用強制把使用者手動拉開的列表高度收掉。
       map.on('click', () => {
-        if (isMobileMapLayout() && !sheetLoc && !anyPopupOpen) return;
+        if (isMobileMapLayout()) { onMobileEmptyMapTap(); return; } // 手機：收 sheet／離開同地點模式（見 map-mobile.js）
         closeDetailPanel(false, 'empty_map_tap');
       });
 
@@ -94,7 +95,18 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       // 都順便把側欄／sheet 收回列表，避免「popup 已經關了，畫面卻還停在剛剛那台的詳情」這種不同步的狀態。
       map.on('popupclose', () => {
         anyPopupOpen = false;
+        if (isMobileMapLayout()) return; // 手機不開 cluster popup，同地點多台改走輪播（map-mobile.js）
         closeDetailPanel(false, 'popup_native_close');
+      });
+
+      initMobileMapUi(); // 手機卡片輪播／摘要 sheet／定位按鈕（桌機也會建立 DOM 與 control，只是 CSS 隱藏）
+
+      // 跨過 991px 斷點（平板轉向、拉視窗）：重畫一次，cluster popup 只在桌機綁、桌機側欄列表只在桌機畫
+      window.matchMedia('(max-width: 991px)').addEventListener('change', () => {
+        if (map) {
+          renderMapLocations(currentMapData);
+          setTimeout(() => map.invalidateSize(), 50);
+        }
       });
 
       renderMapLocations(currentFiltered.length ? currentFiltered : allLocations);
@@ -105,12 +117,10 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
     // 同座標的多台機器共用一個 marker（避免完全重疊互相遮蓋），
     // marker 依機台類型上色／加數量角標。
     //
-    // 互動模式（對齊 Figma 新版 mobile/desktop 地圖流程）：
-    // - Cluster marker（同座標多台機器）：不分裝置，一律用浮動 Leaflet popup 顯示清單。
-    // - Mobile（≤640px）：預設 sheet 收在小 peek（放提示文字，跟桌面版同一句文案）；
-    //   點單一 marker，或 cluster popup 清單裡的項目，開「摘要卡」中間態；可拖 handle 展開「完整詳情」；
-    //   往下滑最低只會停在「摘要卡」，不會自動變不見；只有點 X 才會整個收回 peek。
-    // - Desktop：側邊欄固定寬 400 常駐（預設顯示提示文字）；點單一 marker，或 cluster popup 清單裡的項目，
+    // 互動模式：
+    // - Mobile（≤991px）：交給 map-mobile.js——單一 marker＝輪播重排、該台排第一；
+    //   同座標多台＝輪播只留這個地點（不開 Leaflet popup）。
+    // - Desktop：Cluster marker（同座標多台機器）用浮動 Leaflet popup 顯示清單；側邊欄固定寬 400 常駐（預設顯示提示文字）；點單一 marker，或 cluster popup 清單裡的項目，
     //   直接在側邊欄顯示完整詳情（popup 不會關閉）；點側邊欄 X 或點地圖空白處都會換回提示文字。
     // =============================================
     export function renderMapLocations(data) {
@@ -119,9 +129,8 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       markers = [];
       markerByLocId = {};
       currentMapData = data;
-      closeDetailPanel(true); // 資料重新渲染（例如篩選條件變了）時，先收掉舊的側邊欄/sheet，無條件回 peek，改顯示新的預設列表／空狀態，避免內容跟新資料兜不起來
-
-      if (data.length === 0) return; // closeDetailPanel → renderDesktopDefaultPanel 已經處理了「找不到符合的地點」的空狀態
+      closeDetailPanel(true); // 資料重新渲染（例如篩選條件變了）時，先收掉舊的側邊欄/sheet，改顯示新的預設列表／空狀態，避免內容跟新資料兜不起來
+      const mobile = isMobileMapLayout();
 
       // 依經緯度分組：同一地點（同一商場）常常有好幾台機器共用同一組座標
       const groups = {};
@@ -137,7 +146,8 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
         locs.forEach(loc => { markerByLocId[loc.id] = marker; });
         marker.__locs = locs;
 
-        if (locs.length > 1) {
+        if (locs.length > 1 && !mobile) {
+          // （手機不綁：同地點多台改成輪播，見 map-mobile.js；跨過斷點時 initMap 的 matchMedia 監聽會整個重畫）
           // 一開始就綁好 popup（不要等點擊時才延遲綁定）。
           // bindPopup() 本身會自動幫 marker 加上「已開啟就關閉、沒開啟就打開」的內建 click 監聽器，
           // 如果我們自己又手動呼叫 openPopup()，兩邊會在同一次點擊裡互相打架
@@ -156,26 +166,16 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
             device: getDeviceType(),
           });
 
-          if (locs.length === 1) {
-            if (isMobileMapLayout()) {
-              map.closePopup(); // 關掉任何還留著的 cluster popup，不然它會卡在「已開啟」狀態，之後點回去沒反應
-              openMobileSheetSummary(locs[0]);
-            } else {
-              map.closePopup();
-              openDesktopSidebar(locs[0]);
-            }
-          } else if (isMobileMapLayout()) {
-            // 聚合點：popup 開合交給 Leaflet 原生 click-toggle 處理，這裡只負責把 sheet 收回 peek+列表，
-            // 讓地圖空間空出來顯示 popup（桌機不用做這件事，因為側欄本來就不會蓋住地圖）。
-            // 如果這次點擊其實是原生關閉 popup，popupclose 監聽器已經先做過同樣的事，這裡等於是無害的重複。
-            // 不動 sheetReturnLevel：這裡只是暫時收合去露出選單，不是真正的「關閉」，
-            // 如果最一開始是從列表點進來的，這筆記憶要留到使用者真的關閉時才用得到。
-            sheetLoc = null;
-            document.querySelectorAll('.card-marker.selected').forEach(el => el.classList.remove('selected'));
-            applySheetLevel('peek');
+          if (isMobileMapLayout()) {
+            onMobileMarkerClick(locs);
+          } else if (locs.length === 1) {
+            map.closePopup();
+            openDesktopSidebar(locs[0]);
           }
         });
       });
+
+      if (mobile) onMobileDataChanged(data); // 手機：重排卡片輪播（資料是空的就顯示空狀態）
     }
 
     // ---- 內容組裝：完整詳情／精簡摘要共用同一份欄位邏輯 ----
@@ -300,12 +300,8 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
             const loc = locs.find(l => String(l.id) === btn.dataset.locId);
             if (!loc) return;
             gtag('event', 'card_click', { machine_id: loc.id, machine_name: loc.name, machine_type: loc.type, source: 'map_cluster_popup', device: getDeviceType() });
-            // popup 保持開著，mobile／desktop 一致；mobile 用 sheet 顯示摘要卡，desktop 用側邊欄顯示完整詳情
-            if (isMobileMapLayout()) {
-              openMobileSheetSummary(loc);
-            } else {
-              openDesktopSidebar(loc);
-            }
+            // popup 保持開著，側邊欄顯示完整詳情（只有桌機會綁 cluster popup）
+            openDesktopSidebar(loc);
           });
         });
       });
@@ -316,6 +312,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       const listEl = document.getElementById('locationList');
       listEl.classList.remove('card-grid'); // 詳情內容不是卡片清單，不能套用 grid 分欄
       listEl.innerHTML = buildDetailContentHtml(loc, { compact: false });
+      desktopDetailOpen = true;
       highlightMarker(loc);
       focusMapOnLocation(loc);
       lastSelectedLocId = loc.id;
@@ -357,210 +354,28 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       }
     }
 
-    // ---- Mobile：bottom sheet（peek／mid／full 三檔，列表跟詳情共用同一套）----
-    export let sheetLevel = 'peek';        // 'peek' | 'mid' | 'full' | 'content'（content 代表貼合內容實際高度，不留空白；
-                                            // 由 applyMobileDetailHeight 開啟時直接判斷，或由 fitDetailToTarget 動態決定，見下方）
-    let sheetLoc = null;            // 目前顯示詳情的那一筆；null 代表顯示列表
-    let sheetReturnLevel = null;    // 從 sheet 列表點卡片進入詳情時，記住當時的層級，關閉時要回去；
-                                     // 其餘入口（marker／popup／點地圖空白處／篩選改變）不設定，關閉一律回 peek
-    let sheetContentMaxHeight = null; // 詳情內容不滿 full 時，記住內容實際高度，給 levelHeightPx('content') 用
-    let sheetMeasuring = false; // applyMobileDetailHeight 的雙層 rAF 量測還沒寫回 sheetDragLevels/sheetLevel 前設為 true；
-                                 // 期間 touchstart 直接忽略，避免抓到上一筆內容殘留的舊 sheetDragLevels，導致拖曳範圍算錯、卡住不動
-    let sheetDragLevels = ['peek', 'mid', 'full']; // 目前這筆內容允許拖曳停靠的層級清單，由 applyMobileDetailHeight 依內容實際高度決定：
-                                                    // 內容 < mid → ['peek','content']（可收到 peek，但不會有 mid/full）
-                                                    // preferFull（分享連結進來）→ 交給 fitDetailToTarget 判斷後動態決定，貼合內容則為 ['peek','content']，否則 ['peek','mid','full']
-                                                    // 其餘（一般點 marker，或列表模式）→ ['peek','mid','full']；手動拖到 full 時同樣交給 fitDetailToTarget（見 applySheetLevel）判斷要不要貼合內容，不留空白
-
-    function sheetLevelsStack() {
-      // 列表模式一律維持 peek／mid／full 三檔；詳情模式的拖曳範圍改用 sheetDragLevels，
-      // 由 applyMobileDetailHeight 依這一筆內容的實際高度決定（見上方變數註解）。
-      return sheetLoc ? sheetDragLevels : ['peek', 'mid', 'full'];
-    }
-
-    // ---- 依目前的拖曳範圍決定 handle 要不要顯示：只剩一檔可停（完全不可拖曳）時隱藏拉桿——
-    // 用 visibility 而非 display，讓它繼續佔位（保留原本的版面間距），只是看不到也點不到 ----
-    function updateHandleVisibility() {
-      const handle = document.querySelector('.sheet-handle');
-      if (!handle) return;
-      const draggable = sheetLevelsStack().length > 1;
-      handle.style.visibility = draggable ? '' : 'hidden';
-      handle.style.pointerEvents = draggable ? '' : 'none';
-    }
-
-    export function applySheetLevel(level) {
-      sheetLevel = level;
-      const sidebar = document.querySelector('.sidebar');
-      if (level === 'full' && sheetLoc) {
-        // 拖到 full 時如果正在看詳情：跟 preferFull 分支共用同一套「內容沒那麼高就貼合、
-        // 不留白」的規則，而不是無腦套用固定的 levelHeightPx('full')。
-        renderMobileSheetContent();
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => { fitDetailToTarget('full'); });
-        });
-      } else {
-        sidebar.style.height = levelHeightPx(level) + 'px';
-        renderMobileSheetContent();
-      }
-      updateHandleVisibility();
-      if (map) setTimeout(() => map.invalidateSize(), 320);
-    }
-
-    // ---- 依 sheetLoc 決定 sheet 裡現在該顯示列表還是詳情內容（純內容渲染，不動高度）----
-    function renderMobileSheetContent() {
-      const list = document.getElementById('locationList');
-      if (!list) return;
-      if (!sheetLoc) {
-        if (!currentMapData.length) {
-          if (list.querySelector('.sk-card')) return; // 資料還沒回來：保留 skeleton，不要先顯示「找不到」
-          list.classList.remove('card-grid');
-          list.innerHTML = '<div class="sidebar-placeholder">找不到符合的地點 இдஇ</div>';
-          return;
-        }
-        list.classList.add('card-grid'); // 卡片清單才依寬度自動算欄數
-        list.innerHTML = currentMapData.map(loc => buildSidebarListCardHtml(loc)).join('');
-        bindSidebarListCardEvents(list);
-        restoreListScrollPosition(list);
-      } else {
-        list.classList.remove('card-grid'); // 詳情內容是多個 top-level 區塊，不能被 grid 拆欄
-        list.innerHTML = buildDetailContentHtml(sheetLoc, { compact: false });
-      }
-    }
-
-    export function openMobileSheetSummary(loc, opts) {
-      if (opts && opts.fromListLevel) {
-        sheetReturnLevel = opts.fromListLevel;
-      }
-      // 其餘入口（marker／popup）不動 sheetReturnLevel：有記憶就留著（代表最一開始是從列表
-      // 進來的，之後不管在 popup 裡切換幾次機台，都要記得關閉時回到那個列表高度）；
-      // 沒有記憶就維持 null（代表這趟純粹從 marker/popup 開始，關閉回 peek）。
-      sheetLoc = loc;
-      highlightMarker(loc);
-      lastSelectedLocId = loc.id;
-      focusMapOnLocation(loc);
-      applyMobileDetailHeight({ preferFull: opts && opts.preferFull });
-    }
-
-    // ---- 共用：量測目前 sheetLoc 詳情內容的實際高度 ----
-    // 內容剛塞進 DOM 的同一瞬間量 scrollHeight 不可靠（瀏覽器可能還沒真的排版完成），
-    // 呼叫端要負責用兩層 rAF 包起來再呼叫這個函式，確保量到的是排版後的真實高度。
-    function measureSheetContentHeight() {
-      const handle = document.querySelector('.sheet-handle');
-      const handleH = handle ? handle.getBoundingClientRect().height : 0;
-      const list = document.getElementById('locationList');
-      const peek = levelHeightPx('peek');
-      if (!list) return peek;
-      // 量到的內容高度不能小於 peek：不管是量測時機不巧、還是內容本身真的很短，
-      // sheet（跟拉桿）都不能塌到比 peek 還矮，不然使用者連拉桿都碰不到，等於拖曳完全失效。
-      return Math.max(list.scrollHeight + handleH, peek);
-    }
-
-    // ---- 共用：把詳情內容「撐到某個目標層級」時，決定實際要用的高度 ----
-    // 內容矮於目標高度：貼合內容實際高度，進 content 狀態，不留白。
-    // 內容夠高（或超過）：才真的撐滿目標高度（超過的部分靠 sheet 內捲動看完）。
-    // preferFull（分享連結進來）跟手動拖曳到 full，都要吃到同一套「不留白」規則，
-    // 不能各自寫一份，不然又會變回其中一條路徑忘記套用。
-    function fitDetailToTarget(targetLevel) {
-      const sidebar = document.querySelector('.sidebar');
-      if (!sidebar) return;
-      const contentH = measureSheetContentHeight();
-      const targetH = levelHeightPx(targetLevel);
-      const fitH = Math.min(contentH, targetH);
-      if (fitH < targetH) {
-        sheetContentMaxHeight = fitH;
-        sheetLevel = 'content';
-        sidebar.style.height = fitH + 'px';
-      } else {
-        sheetContentMaxHeight = null;
-        sheetLevel = targetLevel;
-        sidebar.style.height = targetH + 'px';
-      }
-    }
-
-    // ---- 詳情開啟時的高度：內容撐不滿 mid（裝置高 0.32）就縮到內容實際高度，不留空白，
-    // 這種情況拖曳最高也只能到這個高度（sheetContentMaxHeight），不會拉到 full；
-    // 撐得滿或更高就開在 mid，可再手動拖到 full 捲動看完 ----
-    function applyMobileDetailHeight(opts) {
-      const preferFull = !!(opts && opts.preferFull);
-      const sidebar = document.querySelector('.sidebar');
-      const list = document.getElementById('locationList');
-      const scrollWrapper = document.querySelector('.map-scroll-wrapper');
-      if (!sidebar || !list) return;
-      renderMobileSheetContent();
-      // 切換到新的詳情內容，內部捲動位置要回到最上面，不要沿用上一筆看到一半的位置。
-      if (scrollWrapper) scrollWrapper.scrollTop = 0;
-      sidebar.style.transition = 'none';
-      sheetMeasuring = true; // 量測期間先擋住拖曳，避免抓到上一筆內容殘留的 sheetDragLevels
-      // 內容如果有圖片（.popup-img 沒有固定高度／aspect-ratio），圖片還沒從網路載入完成前，
-      // <img> 在版面上幾乎是 0 高度——只等排版完成（rAF）沒辦法保證圖片也下載完了。
-      // 先等內容裡目前看得到的圖片都 load/error 過一輪，才進到下面的排版量測，
-      // 不然量到的 scrollHeight 會漏算圖片高度，把有圖片的長內容誤判成短內容，
-      // 導致拖曳上限被鎖在太小的高度，怎麼拖都拖不上去。
-      const imgs = Array.from(list.querySelectorAll('img'));
-      const pendingImgs = imgs.filter(img => !img.complete);
-      const waitImagesLoaded = pendingImgs.length
-        ? Promise.all(pendingImgs.map(img => new Promise(resolve => {
-            img.addEventListener('load', resolve, { once: true });
-            img.addEventListener('error', resolve, { once: true });
-          })))
-        : Promise.resolve();
-      // 內容剛塞進 DOM 的同一瞬間量 scrollHeight 不可靠（瀏覽器可能還沒真的排版完成）；
-      // 用兩層 rAF 確保量到的是排版後的真實高度，避免量到還沒定案的中間值。
-      waitImagesLoaded.then(() => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const mid = levelHeightPx('mid');
-          const contentH = measureSheetContentHeight();
-          if (contentH < mid) {
-            // 內容 < mid：預設貼合內容高度，但仍可拖曳收到 peek（不會拉到 mid/full，
-            // 因為內容就這麼多，拉更高只會多出空白，沒有意義）。
-            sheetContentMaxHeight = contentH;
-            sheetDragLevels = ['peek', 'content'];
-            sheetLevel = 'content';
-            sidebar.style.height = contentH + 'px';
-          } else if (preferFull) {
-            // 分享連結進來：盡量一次看到完整內容，交給共用的 fitDetailToTarget 決定要不要貼合。
-            fitDetailToTarget('full');
-            // fitDetailToTarget 只會動 sheetLevel／sheetContentMaxHeight／實際高度，不會動
-            // sheetDragLevels（拖曳範圍），這裡要自己依剛剛判斷出的結果補上，不然會沿用
-            // 上一筆內容殘留的拖曳範圍。
-            sheetDragLevels = sheetLevel === 'content' ? ['peek', 'content'] : ['peek', 'mid', 'full'];
-          } else {
-            // 內容撐滿或超過 full：預設開在 mid，可再手動拖到 full，靠內部捲動看完
-            sheetContentMaxHeight = null;
-            sheetDragLevels = ['peek', 'mid', 'full'];
-            sheetLevel = 'mid';
-            sidebar.style.height = mid + 'px';
-          }
-          updateHandleVisibility();
-          sheetMeasuring = false; // 該筆內容的 sheetDragLevels/sheetLevel 都已寫回最新值，可以放行拖曳了
-          requestAnimationFrame(() => { sidebar.style.transition = ''; });
-        });
-      });
-      });
-      if (map) setTimeout(() => map.invalidateSize(), 320);
-    }
-
-
-    // ---- 共用：關閉 sheet／清空側邊欄詳情，回到列表（兩邊平台文案一致，高度規則不同）----
+    // ---- 共用：清空側邊欄詳情，回到列表 ----
     // Desktop：側邊欄固定常駐，只是內容換回列表。
-    // Mobile：從 sheet 列表進入的詳情，關閉後回到選中前那一層；其餘入口一律回 peek；
-    // 篩選／搜尋條件改變時（forcePeek=true）無條件回 peek，不管有沒有記住的列表層級。
+    // Mobile：收掉摘要 sheet／同地點模式（map-mobile.js）；側邊欄在手機是隱藏的，不畫列表。
+    // forcePeek（參數名沿用舊版）＝篩選／搜尋條件改變觸發的重置，不算使用者主動關閉、不送 GA。
     let closingDetailPanel = false; // 防重入：map.closePopup() 會同步觸發 popupclose，那個監聽器也會呼叫這裡，沒擋住會無限遞迴
     export function closeDetailPanel(forcePeek, method) {
       if (closingDetailPanel) return;
       closingDetailPanel = true;
       // 只在「真的正在看某台機台詳情」時才算一次使用者主動關閉；篩選/搜尋改變觸發的重置（forcePeek）
       // 是別的事件在管的事，不是使用者主動關閉這個動作本身，不重複記錄。
-      if (!forcePeek && method && sheetLoc) {
+      if (!forcePeek && method && desktopDetailOpen && !isMobileMapLayout()) {
         gtag('event', 'detail_panel_close', { method, device: getDeviceType() });
       }
-      sheetLoc = null;
+      desktopDetailOpen = false;
       document.querySelectorAll('.card-marker.selected').forEach(el => el.classList.remove('selected'));
-      if (map) map.closePopup(); // 側欄／sheet 收回時，順便關掉任何還開著的 cluster popup，兩者維持同步
+      if (map) map.closePopup(); // 側欄收回時，順便關掉任何還開著的 cluster popup，兩者維持同步
       if (isMobileMapLayout()) {
-        const targetLevel = forcePeek ? 'peek' : (sheetReturnLevel || 'peek');
-        sheetReturnLevel = null;
-        applySheetLevel(targetLevel);
+        resetMobileMapUi();
+        // 手機側邊欄隱藏、不畫列表；資料已經到了就清掉裡面的 skeleton，
+        // 不然 main.js loadFromSheet() 每次背景刷新看到 skeleton 都會重畫地圖、把使用者正在看的輪播重設
+        const list = document.getElementById('locationList');
+        if (list && currentMapData.length && list.querySelector('.sk-card')) list.innerHTML = '';
       } else {
         renderDesktopDefaultPanel();
       }
@@ -629,16 +444,12 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
             source: 'map_sidebar_list',
             device: getDeviceType(),
           });
-          if (isMobileMapLayout()) {
-            openMobileSheetSummary(loc, { fromListLevel: sheetLevel });
-          } else {
-            openDesktopSidebar(loc);
-          }
+          openDesktopSidebar(loc); // 側邊欄列表只在桌機看得到
         });
       });
     }
 
-    function highlightMarker(loc) {
+    export function highlightMarker(loc) {
       document.querySelectorAll('.card-marker.selected').forEach(el => el.classList.remove('selected'));
       const marker = markerByLocId[loc.id];
       if (!marker) return;
@@ -653,80 +464,3 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       return window.matchMedia('(max-width: 991px)').matches;
     }
 
-    // =============================================
-    // 🖼️ Google Drive 轉圖片網址
-    // =============================================
-    const SHEET_PEEK_RATIO = 0.12; // 收合：露出拉桿 + 第一張卡片的頂端一小截（0.08 太矮，連卡片頂端都看不到）
-    const SHEET_MID_RATIO = 0.32;  // 中間展開：可以看到好幾張卡片／詳情的預設開啟高度
-
-    function levelHeightPx(level) {
-      if (level === 'peek') return window.innerHeight * SHEET_PEEK_RATIO;
-      if (level === 'content') return sheetContentMaxHeight != null ? sheetContentMaxHeight : window.innerHeight * SHEET_MID_RATIO;
-      if (level !== 'full') return window.innerHeight * SHEET_MID_RATIO; // 'mid'
-      // 完整展開最高只能頂到篩選列下緣，不能蓋住搜尋框／篩選器
-      const filterBar = document.getElementById('filterBar');
-      const topLimit = filterBar ? filterBar.getBoundingClientRect().bottom + 8 : window.innerHeight * 0.3;
-      // sheet 貼在底部分頁列（.app-nav）上方，可用高度要扣掉分頁列
-      const appNav = document.querySelector('.app-nav');
-      const navH = appNav && isMobileMapLayout() ? appNav.getBoundingClientRect().height : 0;
-      return Math.max(window.innerHeight - navH - topLimit, window.innerHeight * 0.4);
-    }
-
-    export function initBottomSheet() {
-      const sidebar = document.querySelector('.sidebar');
-      const handle = document.querySelector('.sheet-handle');
-      if (!handle || handle.dataset.sheetInit) return;
-      handle.dataset.sheetInit = '1';
-
-      let startY = 0;
-      let startHeight = 0;
-      let dragActive = false; // touchstart 被 sheetMeasuring 擋下時維持 false，讓後續 touchmove/touchend 知道這次手勢沒有真的啟動
-
-      handle.addEventListener('touchstart', function(e) {
-        if (sheetMeasuring) { dragActive = false; return; } // 高度量測還在跑，這時候的 sheetDragLevels 可能是上一筆內容殘留的舊值，先不處理這次觸控
-        dragActive = true;
-        startY = e.touches[0].clientY;
-        startHeight = sidebar.getBoundingClientRect().height;
-        sidebar.style.transition = 'none';
-      }, { passive: true });
-
-      handle.addEventListener('touchmove', function(e) {
-        if (!dragActive) return;
-        const dy = startY - e.touches[0].clientY;
-        const levels = sheetLevelsStack();
-        const minH = levelHeightPx(levels[0]);
-        const maxH = levelHeightPx(levels[levels.length - 1]); // 拿目前這個 stack 真正的最高一格，短內容詳情時是 content 不是 full
-        const newHeight = Math.min(Math.max(startHeight + dy, minH), maxH);
-        sidebar.style.height = newHeight + 'px';
-      }, { passive: true });
-
-      handle.addEventListener('touchend', function(e) {
-        if (!dragActive) return;
-        dragActive = false;
-        sidebar.style.transition = '';
-        const dy = startY - e.changedTouches[0].clientY;
-        const levels = sheetLevelsStack();
-        const curIdx = levels.indexOf(sheetLevel);
-        // 注意：touchmove 讓 sidebar 的實際高度可以一路拖到 minH（peek）～maxH（這個 stack 最高一階，
-        // 例如 full）之間任何位置，不會卡在「目前這階的鄰居」——但如果放開時永遠只按方向移動固定一階
-        // （例如從 peek 一路拖到接近 full，卻只彈回 mid），使用者會覺得「怎麼拖到底也上不去 full」，
-        // 像是卡住一樣。改成：先看實際放開時的高度離哪一階最近就跳去那一階（可以一次跨好幾層），
-        // 但只要有滑過 50px 的門檻，至少保證往滑動方向移動一階，避免拖曳距離不夠時卡在原地不動。
-        const curHeight = sidebar.getBoundingClientRect().height;
-        let nextIdx = curIdx;
-        if (Math.abs(dy) > 50) {
-          let closestIdx = 0, minDiff = Infinity;
-          levels.forEach((lvl, idx) => {
-            const diff = Math.abs(levelHeightPx(lvl) - curHeight);
-            if (diff < minDiff) { minDiff = diff; closestIdx = idx; }
-          });
-          nextIdx = dy > 0
-            ? Math.min(Math.max(closestIdx, curIdx + 1), levels.length - 1) // 往上滑：展開，至少一階，可跨多階
-            : Math.max(Math.min(closestIdx, curIdx - 1), 0);                // 往下滑：收合，至少一階，可跨多階
-        }
-        applySheetLevel(levels[nextIdx]);
-        if (nextIdx !== curIdx) {
-          gtag('event', 'sheet_toggle', { state: levels[nextIdx], device: getDeviceType() }); // GA：只在真正拖拉造成狀態改變時記錄
-        }
-      });
-    }

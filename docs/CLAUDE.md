@@ -26,6 +26,48 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **活動頁同縣市多場地標籤**：`events.js` 新增 `locationLabels(group)`／`uniqueLocationLabels(group)`。多地點活動標籤原本一律用縣市，同縣市有 2 個以上場地（例如 animate 信義店＋台北店）會出現重複的「台北」；改成這些列用場地欄（E 欄）當標籤，並去掉同縣市場地開頭共同的詞（「animate 台北店」「animate 信義店」→「台北店」「信義店」，至少保留最後一個詞）；場地欄空白就退回縣市。分隔符號：全是縣市用「・」，有任何標籤是場地名用「、」。套用在 `collageCardHtml()`、`locCardTopHtml()`、`cityTabsHtml()`；詳情頁「場地：」仍顯示完整 E 欄。
 - **刻意沒做／待辦**：`docs/changelog.json` 已在 2026/11/09 補上 v36、v37（v36.1 沒有使用者看得到的功能，刻意不顯示；`changelog.js` 開頭註解要求每次上版補一筆）；`og.png` 等分享圖是否還有舊 logo 沒檢查；新 logo 是否要做成社群分享預覽圖也還沒處理。
 
+**v42（2026/12/20）：手機地圖改成「精簡頂列＋底部卡片輪播＋摘要 sheet」（方案 B）**：版面先在 Claude Design 畫布「KADO 手機地圖版面方案」比較 A／B／C 三案，Gill 選 B 才動程式。只影響 ≤991px 的地圖模式；桌機與手機列表模式不變。**尚未 commit，沒有真機實測。**
+- **新檔 `js/ui/map-mobile.js`**：輪播＝地圖可見範圍內的**地點**（同座標多台併成一張卡，跟地圖上同座標共用一個 pin 對齊；卡片顯示場地名、「N 台機台」與各作品，點了展開成那個地點的輪播），依離可見區中心的距離排序，最多 30 張（多的補一張「還有 N 台，放大地圖看更多」）；左右滑換選中機台，pin 不在可見區才移地圖；使用者自己拖／縮放地圖才重排（程式移動用 `ignoreMoveUntil` 擋掉，不然滑輪播會一直被打斷）。點單一 pin＝輪播重排、該台排第一；點同座標多台 pin＝輪播只留這個地點＋地點標頭（導航到這裡、✕ 回到全部機台），**手機不再綁 cluster popup**。點卡片＝摘要 sheet（導航／分享／上一台、下一台／左右滑換台），往上拉或「更多資訊」展開完整資訊（期間、地址、系列、營業時間、備註、回報按鈕、照片），往下拉收合／收回。開 sheet 會 `history.pushState`，Android 返回鍵先收 sheet。篩選後畫面內一台都沒有時自動 `fitBounds` 到結果。分享連結 `?id=…&view=map` 改呼叫 `openMobileMachine(loc, { expand: true })`。
+- **`js/ui/map.js`**：刪掉整套 peek／mid／full bottom sheet（`sheetLevel`、`applySheetLevel`、`openMobileSheetSummary`、`levelHeightPx`、`initBottomSheet` 等）；marker click、點地圖空白處、`renderMapLocations` 在手機轉交 `onMobile*`。跨 991px 斷點時用 `matchMedia` 監聽整個重畫（cluster popup／桌機側欄列表只在桌機建立）。手機模式資料到了會清掉 `#locationList` 的 skeleton，避免 `loadFromSheet()` 每次背景刷新都重畫地圖。
+- **`js/core/main.js`**：`applyFilters()` 拿掉 sheet 層級記憶／還原（`prevSearchKw`、`sheetLevelBeforeSearch`、`sheet_auto_expand`）。
+- **`app.html`／`css/style.css`**：`#mapView` 新增 `.mm-ui`（`#mmVenue`、`#mmCarousel`，含 skeleton）與 `.mm-sheet`；地圖模式頂列改 grid（logo 只露 pin、搜尋框、列表鈕／篩選 pill、筆數），訪客 banner 與排序鈕在地圖模式隱藏；縮放鈕隱藏，「字」＋新的定位鈕（`.mm-locate-ctrl`，桌機隱藏）移到右下、跟著 `--mm-bottom` 移動；看詳情時其他 pin 半透明；`(hover: none)` 時 `.view-btn` 不吃黏住的 hover 色。
+- **進地圖自動定位**（`maybeAutoLocate()`）：這次載入第一次打開手機地圖時，用 `navigator.permissions.query` 查定位權限，**已允許**（用過「依距離排序」或定位鈕）才直接定位、放大到所在地；還沒問過、拒絕過、不支援查詢都維持全台視角、不主動跳詢問（一進來就問被拒後網站不能再問，Lighthouse 也會扣分）。定位回來時使用者已經自己拖過地圖、點過 pin／卡片，或是分享連結開的某一台，就只補藍點和距離、不搶地圖。定位鈕與自動定位共用 `localStorage['geo_permission_denied']`（跟 `sort-widget.js` 同一個 key）。「還沒問過」時在地圖上顯示詢問小卡的做法已畫在畫布（`LocatePrompt`），等 Gill 看過再決定要不要做；用 Vercel IP 推測縣市的 `/api/geo` 也還沒決定。
+- **GA 新事件**：`map_carousel_swipe`、`map_venue_open`、`map_venue_close`、`map_sheet_step`、`map_locate`（帶 `trigger`：`button`／`auto`）；沿用 `card_click`（source `map_carousel`／`map_venue_carousel`）、`detail_panel_close`、`sheet_toggle`（state `summary`／`full`）、`gmaps_click`（source `map_mobile_sheet`／`map_venue_bar`）。`spec.md` 事件表、GA4 後台還沒登記。
+- **踩到的**：①輪播一開始是「一台機台一張卡」，同一個商場 4 台就出現 4 張幾乎一樣的卡（Gill 在實機發現），改成依座標分組，一個地點一張；②`ignoreMoveUntil`（忽略程式自己移動地圖的時間窗）會連使用者在那 0.9～1.2 秒內的拖曳一起忽略，自動定位後特別明顯，改成地圖容器收到 `touchstart`／`wheel`（真的使用者輸入）就立刻解除。
+- **刻意沒做／待決定**：①結束日要做成篩選、卡片標籤（「剩 3 天」）還是不處理，Gill 說留到最後再決定，所以輪播卡片沒有倒數標籤（摘要 sheet 有，沿用舊詳情）；②依縮放層級的聚合（全台視角 pin 重疊、會點錯）；③輪播圓點指示（卡片數不固定，改用露出下一張卡片暗示可滑）；④`docs/changelog.json`、`sw.js` 沒動。
+- **驗證**：雲端 Playwright（Chrome，390×844 觸控模擬＋1280×800）＋假資料 71 筆（台北／台中／高雄，含同座標 2～3 台），Leaflet 用 npm 的 1.9.4、圖磚被擋（灰底、CARTO 退回 OSM，所以「字」按鈕是手動補上測排版）。測過：載入、點單一／多台 pin、輪播滑動與地圖連動、sheet 展開／收合／左右滑換台／往下拉關閉、返回鍵、搜尋移到結果、0 筆、定位（模擬座標）、分享連結、手機↔桌機切換。桌機地圖兩個畫面、手機列表模式與修改前逐像素相同。**沒測**：iOS Safari／實體手機、真實圖磚與「字」按鈕、真實 531 筆資料的效能、慣性滑動在實機的手感。
+
+**v41（2026/12/19～12/20）：自訂網域 `kadotw.app` 上線（DNS、轉址、Worker、CARTO、Search Console）**：補完 v40.1「網域」那一項沒做完的落地步驟；程式碼的網址替換在 v40.1（commit `86fa141`，`chore:`），這條只記同一段對話裡實際做完、有確認過的事。使用者在各服務畫面上操作（付款與密碼都由使用者自己輸入），Claude 負責查詢、檢查程式碼與驗證。
+- **購買**：Cloudflare Registrar 買 `kadotw.app`（續約約 US$14.20／年、自動續約開、到期 2027/12/19）。比較過 Vercel（首年 US$9.99、之後 US$15.00／年）後選 Cloudflare。
+- **DNS（Cloudflare）**：`@` CNAME → Vercel 專案頁顯示的值（`…vercel-dns-017.com`），Proxy 關閉（DNS only）；`www` 另加一筆 CNAME。
+- **Vercel Domains**：`kadotw.app` 為 Production，不勾「Redirect apex domains to www」；`www.kadotw.app`、`kadotw.vercel.app`、`cardradartw.vercel.app`、`taiwan-gacha-map.vercel.app` 全部 308 → `kadotw.app`。
+- **Worker**：從 `config/` 跑 `npx wrangler deploy` 成功（`visitor-counter`，Version ID `db1e3809-c8df-4586-8048-52af05f34cfe`，KV `VISITOR_KV` 有綁），補完 v40.1 的 ⚠️。
+- **CARTO**：Key 1 的 Referer 白名單現有 `kadotw.vercel.app`、`kadotw.app`。
+- **Search Console**：新增「網域」資源 `kadotw.app` 並驗證；提交 `https://kadotw.app/sitemap.xml`；舊資源 `kadotw.vercel.app` 保留。
+- **GA4**：`G-NGGBNKBJB9` 不綁網域，程式碼沒動；GA 後台沒檢查。
+- **踩到的**：①Vercel 不允許轉址串連（`taiwan-gacha-map.vercel.app` 原本轉到 `kadotw.vercel.app`，所以先改另外兩個、最後才改 `kadotw.vercel.app`）；②Search Console 網域資源提交 sitemap 輸入 `sitemap.xml` 會被拒（「Sitemap 位址無效」），要輸入完整網址；③Cloudflare 預設會提示開橘色雲朵，連 Vercel 要保持灰色；④Claude 一開始把 Cloudflare 的記錄說成 A record，實際 Vercel 畫面要的是 CNAME，以 Vercel 顯示的值為準。
+- **刻意沒做／待辦**：①Search Console「變更地址」頁面打開了、目標選了 `kadotw.app`，但沒有確認有沒有按「驗證並更新」；②新資源的 sitemap 提交後狀態是「無法擷取」（剛提交），之後要回頭確認變「成功」；③對外分享的舊連結（Threads 等）沒更新，靠轉址仍可用；④PWA 已加到主畫面的使用者有沒有受影響沒檢查；⑤`docs/changelog.json` 沒補。
+- **驗證**：`https://kadotw.app/sitemap.xml`、`/robots.txt` 網址全是新網域；首頁 canonical 與 JSON-LD 是新網域；`www.kadotw.app` 轉到 `kadotw.app`；`https://kadotw.app/` 地圖載入 18 張 CARTO 圖磚、主控台沒有錯誤。**沒測**：新訪客人數是否 +1、`/events` canonical、og 分享圖、Safari／實體手機。
+
+**v40.2（2026/12/18～12/19）：主導覽細節調整（側欄／分頁列樣式、手機與平板的捲動收起）**：補充 v40.1 的導覽項目，只記同一段對話裡實際改進程式碼的細節；v40.1 的 Modal 修正、title、網域不在這條。導覽方向（手機／直向平板貼底分頁列、桌機／橫向平板左側欄，斷點 991px）先在 Claude Design 畫布選定才動程式。**本條沒有真機實測。**
+- **桌機側欄**：112px；4 個分頁成同一組（每顆 72×72、間距 16px、字重 400）；回報表單／關於 KADO 以 `position: fixed` 疊進側欄，JS 綁定沒動；選中＝藍字＋粗體＋`--fill-blue-8` 底（不用漸層、不加陰影）；側欄底色 `--fill-gray6`。圖示改 Material Symbols Rounded，未選 outlined、選中 filled（`.ic-o`／`.ic-f`）。
+- **「最後更新」**：`utils.js` 新增 `renderLastUpdated()`；桌機放側欄底部（距底 20px）、三行置中、不顯示冒號。
+- **頂部列／banner**：`.top-bar` 桌機為 CSS grid；訪客人數 banner 維持整條最上方（試過放進搜尋列、放進側欄底部都不滿意，已還原）；`--banner-h`，`visitor.js` 失敗時設 0px；搜尋框距頂 20px、筆數距搜尋框 16px；`#gridView` 上方 padding 4px（桌機）。
+- **手機／直向平板**：選中分頁無淺藍底；回報表單（`.report-link`）與關於 KADO（`#changelogLinkMobile`）搬進底部分頁列（`.app-nav-extra`，桌機隱藏），列表底部那行只剩最後更新；列表模式往下滑，分頁列與頂部列一起收起（`body:not(.map-view):has(.top-bar.bar-hidden)`），`body` 預留的 `padding-bottom` 同步歸零（第一版漏了這個，捲動時下方留一條灰底），回到頂端按鈕 `bottom` 降為 16px＋safe-area；地圖模式分頁列常駐。
+- **回到頂端按鈕**：改成舊活動 FAB 的樣式（藍色漸層＋模糊＋藍陰影，hover 展開），箭頭換 Rounded `arrow_upward`。
+- **踩到的**：「grid view 上方 padding」第一次誤改成地圖側欄的 `.location-list`（應為 `#gridView`）；側欄回報表單／關於 KADO 字重曾寫 500，跟分頁的 400 不一致；圖示第一版不是 Rounded。
+- **沒做**：`sw.js` `CACHE_VERSION` 沒動、`docs/changelog.json` 沒補；機台一鍵回報的狀態樣式與活動橫幅合併同活動卡片只做了預覽、沒進程式。
+- **驗證**：Chrome（Playwright）在 390／820／1280px 截圖確認排版（擋網路、只有假的人數與更新時間，沒有真實卡片資料）；捲動收起只用手動加 `.bar-hidden` 測過（內容區底部 536→600px），沒有真實捲動或真機測試；`:has()` 需 iOS 15.4／Chrome 105 以上。
+
+**v40.1（2026/12/19～12/20）：主導覽、多關鍵字搜尋、活動 Modal 捲動修正、改用 kadotw.app**：commit `df0c157`（導覽／搜尋／Modal／title）與 `86fa141`（網域）。**本條依 commit 訊息與程式碼整理，沒有逐項實測。**
+- **主導覽**：取代右下角 `.events-link` FAB，兩頁共用 `<nav class="app-nav">`；≤991px 貼底分頁列、≥992px 左側 112px 側欄；4 個分頁（機台／活動／回報表單／關於 KADO）。規格見下方「主導覽（機台｜活動）：取代右下角 FAB」。順手新增 `images/logo-stacked.svg`、回到頂端按鈕改成藍色漸層 FAB。
+- **多關鍵字搜尋**：`utils.js` 新增 `normalizeSearchText()`（NFKC＋小寫＋「臺」→「台」）與 `matchesSearch(keyword, fields)`（空格分隔、全部命中、每個關鍵字可落在不同欄位）；`main.js` 機台篩選與 `events.js` 活動篩選都改用它；筆數單位「個地點」→「筆」。
+- **活動 Modal 捲動位置修正**：`openGroupFromKey()`／`closeEventDetailModal()` 原本都呼叫 `renderAll()`，會把 16＋40 分批渲染的列表重畫回第一批，內容變短、捲動位置被擠掉。改成只呼叫新的 `syncSelectedCards()`（切換月曆橫幅 `.selected`）；拼貼格／列表卡片沒有選取樣式所以不用處理；day-events-panel 的 `.selected` 仍由原本的手動清除處理。**以後別在開關 Modal 時呼叫 `renderAll()`。**
+- **活動頁 title**：`api/events.js`、`api/event-share.js` 的 `TITLE` 改成 `KADO｜動漫快閃店·展覽·CAFÉ·特典活動情報`（取代 v39 的 `KADO!｜…`）。
+- **網域 `kadotw.app`**：`sitemap.xml`、`robots.txt`、`app.html` JSON-LD、四支 API 的 `SITE_URL`、`scripts/worker.js` 的 `SITE_URL`、三份 docs 都已換；`counterapi.dev` namespace 與歷史更新日誌條目刻意不動。**⚠️ Worker 要從 `config/` 重新 `npx wrangler deploy`，否則 Origin 檢查還是舊網域，`kadotw.app` 的人數會停止增加（見 v38.1、v40）；是否已部署沒有確認（v41 已部署）。**
+- **待辦**：（舊網域轉址、Search Console 新資源已在 v41 處理）`og.png` 等分享圖檢查；`docs/changelog.json` 仍沒補 v37.1 之後。
+- **驗證**：Modal 修正只做了 `node --check`；導覽列、搜尋、網域切換都沒有實測。
+
 **v40（2026/11/29）：訪客計數 KV 寫入額度預警（2026/11/24）的處理紀錄**：這條只整理那次對話的來龍去脈與取捨；程式改動（`c460c44`）已列在下方 v38.1 的「訪客計數 Worker」，規格見 spec.md「訪客計數 Worker 寫入限制」。**成因是我推論的，沒有用 Cloudflare 後台 KV Metrics 驗證；免費額度數字憑記憶，以官方 KV limits 頁為準。**
 - **起因**：2026/11/24 凌晨 Gill 收到 Cloudflare 信「Workers KV 免費額度已用 50%」（超過會讓 KV API 回 429、Worker 內的 KV 操作失敗；UTC 00:00 重置，台灣時間 08:00）。信裡沒寫是哪一種操作。
 - **推論**：每次載入頁面 Worker 做 1 次 `get` + 1 次 `put`，兩頁都載 `visitor.js`；免費版寫入約 1,000 次／天、讀取約 10 萬次／天，所以一定是寫入先到 50%（約 500 次載入）。可能來源：連日 perf 測試（Lighthouse／PageSpeed／手動重整每次都 +1）、SEO 調整後爬蟲重抓、一般流量。**這只是推論，沒有逐項確認。** 11/26 另有兩波約 1,200 次、幾乎全來自 HKG 節點的請求把額度用完（見 `scripts/worker.js` 註解），才又加了 `Origin` 檢查（`48aed99`）。
@@ -1238,6 +1280,7 @@ drawer 開啟時只有星期列（`#eventsWeekdayRow`）跟月曆導航（`.even
 ### 主導覽（機台｜活動）：取代右下角 FAB
 - 移除兩頁右下角的 `.events-link` FAB（含 `style.css` 內整段樣式），改成各頁一個 `<nav class="app-nav">`，同樣必須是 `body` 直接子元素（`#topBar` 手機版有 `will-change: transform`，放進去 `fixed` 會相對它定位，理由同上方「FAB：首頁 ⇄ 行事曆頁互通」）。
 - ≤991px（手機＋平板直向）：貼底整條分頁列，高度 `--bottom-nav-h`（64px＋safe-area）。`body` 加 `padding-bottom` 讓內容區縮到分頁列上方；地圖模式 `.sidebar`（bottom sheet）改成 `bottom: var(--bottom-nav-h)`，`js/ui/map.js` 的 `levelHeightPx('full')` 扣掉分頁列高度；回到頂端按鈕同樣抬高。因此地圖模式現在也看得到「活動」入口（原本 FAB 在手機地圖模式是隱藏的）。
-- ≥992px（桌機＋平板橫向）：左側 96px 圖示欄（`--side-nav-w`），`body` 加 `padding-left`。欄內的 logo、回報表單、關於 KADO、最後更新都是 header 內既有元素，用 `position: fixed` 搬進欄內（所以 `#lastUpdated`、`#changelogLinkDesktop`、`.report-link` 的 JS 綁定都沒動）；回報表單／關於兩個連結多了桌機專用的 `.rail-icon`，手機版隱藏。header 在桌機只剩列表／地圖（總覽／月曆）切換鈕。
+- ≥992px（桌機＋平板橫向）：左側 112px 欄（`--side-nav-w`），`body` 加 `padding-left`（分頁尺寸、間距見 v40.2）。欄內的 logo、回報表單、關於 KADO、最後更新都是 header 內既有元素，用 `position: fixed` 搬進欄內（所以 `#lastUpdated`、`#changelogLinkDesktop`、`.report-link` 的 JS 綁定都沒動）；回報表單／關於兩個連結多了桌機專用的 `.rail-icon`，手機版隱藏。header 在桌機只剩列表／地圖（總覽／月曆）切換鈕。
 - 分頁連結保留舊 id：首頁的「活動」是 `#eventsLink`、活動頁的「機台」是 `#gachaMapLink`，GA `cross_page_nav_click`（`source: 'fab'`）照舊送出，不需改 JS。目前頁面的分頁用 `aria-current="page"` 標示並停用點擊。
-- 圖示沿用原 FAB：機台＝`playing_cards`、活動＝`local_activity`（FILL1）。
+- 圖示：機台＝`playing_cards`、活動＝`local_activity`，v40.2 起改 Material Symbols Rounded、未選 outlined／選中 filled（`.ic-o`／`.ic-f` 兩個 `<path>`）；回報表單＝`description`、關於 KADO＝`info`（只有 outlined）。
+- 手機分頁列的回報表單／關於 KADO、滑動收起、`body` 預留 padding 釋放等細節見上方 v40.2 條目。

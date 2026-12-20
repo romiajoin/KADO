@@ -1185,3 +1185,255 @@
   .header-right .header-info .lu-time { display: block; }
   .header-right .header-info .lu-colon { display: none; }
 }
+
+/* =============================================
+   手機地圖模式 v42：精簡頂列＋底部卡片輪播＋摘要 sheet（方案 B，js/ui/map-mobile.js）
+   版面在 Claude Design 畫布「KADO 手機地圖版面方案」選定。桌機（≥992px）完全不受影響。
+   ============================================= */
+.mm-ui, .mm-sheet { display: none; }
+.mm-locate-ctrl { display: none; }
+
+@media (max-width: 991px) {
+  /* ---- 精簡頂列：logo 小圖示｜搜尋框｜列表按鈕 ／ 篩選 pill｜筆數（地圖模式才這樣排，列表模式不變） ---- */
+  body.map-view .top-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px; /* 第 3 欄固定跟按鈕一樣寬，不讓下一列的筆數把它撐寬 */
+    column-gap: 12px;
+    align-items: center;
+    padding: 8px 16px 0;
+    border-radius: 0 0 16px 16px; /* 左下、右下圓角 */
+    position: relative;
+    z-index: 1100; /* 篩選面板等浮層要蓋過地圖上的輪播 */
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  }
+  body.map-view .top-bar > * { grid-column: 1 / -1; }
+  /* 「已經有 N 人來找過抽卡機」橫幅留在最上面，其他列往下一列 */
+  body.map-view .top-bar .visitor-banner { grid-row: 1; margin: -8px -16px 12px; } /* 高度、內距照原本（跟列表模式同一條），下方留 16px 跟原本的間距一致 */
+  body.map-view .top-bar > header,
+  body.map-view .top-bar > .toolbar,
+  body.map-view .top-bar .header-right { display: contents; }
+  body.map-view .top-bar .logo { grid-column: 1; grid-row: 2; flex: none; }
+  /* 橫式 logo 只露出左邊的 pin（memoji），省下寬度給搜尋框 */
+  body.map-view .top-bar .logo-icon { width: 34px; height: 36px; object-fit: cover; object-position: left center; }
+  body.map-view .top-bar .search-box-mobile { grid-column: 2; grid-row: 2; height: 44px; padding: 0 16px; box-sizing: border-box; }
+  body.map-view .top-bar .view-toggle { grid-column: 3; grid-row: 2; justify-self: end; border: none; background: none; padding: 0; margin: 0; } /* 第 3 欄會被下一列的「533 筆」撐寬，按鈕要靠右對齊，右邊才是 16px */
+  body.map-view .top-bar #btnMap { display: none; }
+  body.map-view .top-bar #btnGrid {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    background: var(--fill-white); color: var(--fill-black);
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* 列表模式的切換鈕跟地圖模式同款：只留「另一個檢視」那一顆白色圓鈕（這裡是地圖） */
+  body:not(.map-view) .top-bar .view-toggle { border: none; background: none; padding: 0; overflow: visible; }
+  body:not(.map-view) .top-bar #btnGrid { display: none; }
+  body:not(.map-view) .top-bar #btnMap {
+    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    background: var(--fill-white); color: var(--fill-black);
+    display: flex; align-items: center; justify-content: center;
+  }
+  body.map-view .top-bar .filter-bar { grid-column: 1 / 3; grid-row: 3; padding: 12px 0 12px 0; min-width: 0; }
+  body.map-view .top-bar .count-badge { grid-column: 3; grid-row: 3; justify-self: end; margin: 0; padding-left: 4px; } /* 比 44px 寬的部分往左溢出到欄間距裡 */
+  body.map-view .top-bar .count-badge strong { font-size: 16px; }
+  /* 輪播固定照距離排，地圖模式不需要排序鈕（列表模式照舊有） */
+  body.map-view .filter-bar .sort-group { display: none; }
+
+  /* ---- 舊的三段式 bottom sheet（.sidebar）只給桌機用 ---- */
+  /* 地圖往上延伸 16px 藏在頂列後面，頂列左下／右下圓角的缺口才會露出地圖 */
+  body.map-view #mapView { margin-top: -16px; height: calc(100% + 16px); } /* 往上多出的 16px 要補回高度，底部才不會留空 */
+  #mapView .sidebar { display: none; }
+
+  /* ---- 地圖控制鈕：縮放鈕拿掉（雙指縮放），「字」＋定位鈕搬到右下，跟著輪播／sheet 上緣 ---- */
+  #mapView .leaflet-control-zoom { display: none; }
+  .mm-locate-ctrl { display: block; }
+  #mapView .leaflet-top.leaflet-left {
+    top: auto; left: auto; right: 0;
+    bottom: calc(var(--mm-bottom, 150px) + var(--mm-gap, 8px)); /* --mm-gap 由 map-mobile.js 設：看起來都是離上緣 8px */
+    display: flex; flex-direction: column; align-items: flex-end;
+    transition: bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #mapView .leaflet-top.leaflet-left .leaflet-control { float: none; margin: 8px 16px 0 0; }
+  #mapView .leaflet-bar { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); overflow: hidden; }
+  #mapView .leaflet-bar a {
+    width: 44px !important; height: 44px !important; line-height: 44px !important;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px !important; color: var(--fill-black);
+  }
+  #mapView .mm-locate-btn { color: var(--fill-blue) !important; }
+  #mapView .mm-locate-btn.loading svg { animation: mm-pulse 1s ease-in-out infinite; }
+  @keyframes mm-pulse { 50% { opacity: 0.3; } }
+
+  /* 我的位置 */
+  .mm-me-icon { background: none; border: none; }
+  .mm-me {
+    width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+    background: var(--fill-blue); border: 3px solid var(--fill-white);
+    box-shadow: 0 0 0 10px var(--fill-blue-16);
+  }
+
+  /* 看詳情時其他 pin 變淡，選中的那顆比較好找 */
+  #mapView.mm-sheet-open .card-marker:not(.selected) { opacity: 0.45; }
+
+  /* ---- 底部輪播 ---- */
+  body.map-view .mm-ui {
+    display: flex; flex-direction: column; gap: 8px; /* 場地橫條到卡片 = 8 + 輪播上內距 4 = 12px */
+    position: absolute; left: 0; right: 0; bottom: 10px; /* 卡片到地圖底部 = 10 + 輪播下內距 6 = 16px */
+    z-index: 1001;
+    pointer-events: none; /* 空白處讓手勢落到地圖 */
+  }
+  body.map-view #mapView.mm-sheet-open .mm-ui { visibility: hidden; }
+  .mm-carousel {
+    display: flex; gap: 12px;
+    overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding-left: 16px;
+    padding: 4px 16px 6px;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  .mm-carousel::-webkit-scrollbar { display: none; }
+  .mm-card {
+    flex: 0 0 min(300px, calc(100% - 64px));
+    min-width: 0; /* 不然 nowrap 的作品列會把卡片撐寬 */
+    scroll-snap-align: start;
+    box-sizing: border-box;
+    min-height: 112px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    padding: 16px 16px;
+    background: var(--fill-white);
+    border: 1.5px solid transparent;
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    font-family: inherit; color: var(--fill-black); text-align: left;
+    cursor: pointer;
+  }
+  .mm-card.active { border-color: var(--fill-blue); }
+  .mm-card.sk-card { cursor: default; }
+  .mm-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .mm-card-badges .type-badge.icon-only { padding: 4px; gap: 0; }
+  .mm-chip {
+    font-size: 12px; line-height: 1.4; color: var(--fill-gray-64);
+    background: var(--fill-gray6); border-radius: 8px; padding: 4px 8px;
+  }
+  .mm-card-name {
+    max-width: 100%; font-size: 16px; font-weight: 700; line-height: 1.35;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mm-card-sub {
+    max-width: 100%; font-size: 14px; line-height: 1.4; color: var(--fill-gray-64);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mm-card-empty { cursor: default; justify-content: center; }
+  .mm-card-empty { flex: 0 0 100%; }
+  .mm-link-btn {
+    padding: 0; border: none; background: none; cursor: pointer;
+    font: 500 14px 'Noto Sans TC', sans-serif; color: var(--fill-blue); text-decoration: underline;
+  }
+
+  /* ---- 同地點多台：地點標頭 ---- */
+  .mm-venue {
+    margin: 0 16px; min-height: 64px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px 12px 16px;
+    background: var(--fill-white); border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    pointer-events: auto;
+  }
+  .mm-venue[hidden] { display: none; }
+  .mm-venue-text { flex: 1; min-width: 0; }
+  .mm-venue-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mm-venue-sub { font-size: 12px; color: var(--fill-gray-64); margin-top: 4px; }
+
+  /* ---- 按鈕 ---- */
+  .mm-icon-btn {
+    width: 40px; height: 40px; flex-shrink: 0;
+    border: none; border-radius: 50%; background: var(--fill-gray6); color: var(--fill-black);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .mm-icon-btn:disabled { opacity: 0.3; cursor: default; }
+  .mm-btn-primary, .mm-btn-secondary {
+    flex: 1; height: 48px; box-sizing: border-box; border-radius: 9999px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font: 500 15px 'Noto Sans TC', sans-serif; text-decoration: none; cursor: pointer;
+  }
+  .mm-btn-primary { background: var(--fill-blue); color: var(--fill-white) !important; border: none; }
+  .mm-btn-secondary { background: var(--fill-white); color: var(--fill-blue); border: 1.5px solid var(--fill-blue); }
+  .mm-btn-secondary svg { width: 18px; height: 18px; }
+  .mm-btn-sm { flex: none; height: 40px; padding: 0 14px; font-size: 14px; }
+
+  /* ---- 摘要 sheet ---- */
+  body.map-view .mm-sheet {
+    display: flex; flex-direction: column;
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 0; max-height: calc(100% - 28px); /* 16px 是地圖藏在頂列後面的部分，再留 12px 空隙 */
+    z-index: 1002;
+    background: var(--fill-white);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.12);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.25s;
+  }
+  body.map-view .mm-sheet.open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mm-sheet-handle {
+    flex-shrink: 0; display: flex; justify-content: center; padding: 12px 0 12px;
+    cursor: grab; touch-action: none;
+  }
+  .mm-sheet-handle span { width: 36px; height: 4px; border-radius: 2px; background: var(--fill-gray-16); }
+  .mm-sheet-body { flex: 1; min-height: 0; overflow: hidden; overscroll-behavior: contain; }
+  .mm-sheet.expanded .mm-sheet-body { overflow-y: auto; }
+  .mm-sheet-summary { padding: 0 16px 12px; }
+  .mm-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding-right: 48px; }
+  .mm-sheet-close { position: absolute; top: 28px; right: 16px; z-index: 3; } /* 手把 28px 高，剛好跟標籤列置中對齊 */
+  .mm-sheet-title { margin-top: 12px; }
+  .mm-sheet-title .popup-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .mm-sheet-meta { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--fill-gray-64); }
+  .mm-sheet-info { margin-top: 12px; align-items: flex-start; }
+  .mm-sheet-info .popup-character-link { font-size: 14px; }
+  .mm-sheet-actions { margin-top: 12px; }
+  /* 第一次看到摘要時的左右滑提示：浮在上面不佔版面 */
+  .mm-swipe-hint {
+    position: absolute; left: 50%; bottom: calc(100% + 12px); z-index: 5;
+    transform: translateX(-50%);
+    padding: 8px 14px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72); color: #fff;
+    font: 400 13px 'Noto Sans TC', sans-serif; white-space: nowrap;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none;
+  }
+  .mm-swipe-hint.show { opacity: 1; }
+  .mm-sheet-summary.mm-nudge { animation: mm-nudge 1s ease-in-out 0.1s 1; }
+  @keyframes mm-nudge {
+    0%, 100% { transform: translateX(0); }
+    30% { transform: translateX(-12px); }
+    65% { transform: translateX(8px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .mm-sheet-summary.mm-nudge { animation: none; } }
+  .mm-more-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 0px; padding: 16px 0;
+    border: none; background: none; cursor: pointer;
+    font: 400 12px 'Noto Sans TC', sans-serif; color: var(--fill-gray-64);
+  }
+  .mm-toggle-chev { display: inline-flex; align-items: center; }
+  .mm-toggle-chev.up svg { transform: rotate(90deg); }
+  .mm-toggle-chev.down svg { transform: rotate(-90deg); }
+  .mm-sheet-more { padding: 0 16px 24px; }
+  .mm-sheet-more .modal-info-section { padding-top: 12px; }
+  /* 展開時「收合」文字和下面第一塊內容之間固定 16px（summary 底部內距 12px＋這裡 4px；按鈕自己的下內距拿掉） */
+  .mm-sheet.expanded .mm-more-toggle { padding-bottom: 0; }
+  .mm-sheet-more > :first-child { margin-top: 4px; }
+  .mm-sheet-more > .modal-info-section:first-child { padding-top: 0; }
+}
+
+/* 觸控裝置的 :hover 會黏在最後點的位置：地圖模式點右上角列表鈕回到列表後，
+   同一個位置換成「地圖」鈕，會被黏住的 hover 染成藍色 */
+@media (hover: none) {
+  .view-btn:not(.active):hover { color: var(--fill-black); }
+}
+
+@media (max-width: 991px) and (prefers-reduced-motion: reduce) {
+  body.map-view .mm-sheet, body.map-view .mm-sheet.open,
+  #mapView .leaflet-top.leaflet-left { transition: none; }
+  #mapView .mm-locate-btn.loading svg { animation: none; }
+}

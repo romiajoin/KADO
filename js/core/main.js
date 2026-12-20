@@ -11,7 +11,8 @@ import { matchMachineToEventRow, machineTitleHtml, stripNoEventLinkTag } from '.
 import { renderGrid, sortLocations, getEndingBadge } from '../ui/grid.js';
 import { renderSortControl, closeDesktopSortPanel, closeMobileSortSheet } from '../pages/machines/sort.js';
 import { buildFilterOptions, renderFilterBar, FILTER_CONFIG, filterState } from '../pages/machines/filters.js';
-import { map, renderMapLocations, initMap, initBottomSheet, applySheetLevel, sheetLevel, isMobileMapLayout, openMobileSheetSummary, openDesktopSidebar } from '../ui/map.js';
+import { map, renderMapLocations, initMap, isMobileMapLayout, openDesktopSidebar } from '../ui/map.js';
+import { openMobileMachine } from '../ui/map-mobile.js';
 import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } from '../pages/machines/scroll.js';
 
     const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQgBZrLfJlb-JY9YGm3o9vX5w3jG9hojq5E79tStxW1g89rKpuMnaRi1vA833KmZbilAAv9vrhttqQh/pub?gid=0&single=true&output=csv';
@@ -56,7 +57,6 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
 
       if (view === 'map') {
         initMap();
-        initBottomSheet();
         setTimeout(() => { if (map) map.invalidateSize(); }, 50);
       }
     }
@@ -83,9 +83,6 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       history.replaceState(null, '', newUrl);
     }
 
-    let prevSearchKw = '';          // 上一次的搜尋關鍵字，用來偵測「從無到有」／「從有到無」這兩個轉折
-    let sheetLevelBeforeSearch = null; // 搜尋開始那一刻，sheet 原本停在哪一層；清空搜尋時要還原成這個值，
-                                        // 而不是看清空當下 sheet 剛好停在哪（那可能是搜尋自己展開的 mid，不是使用者手動拉的）
     // =============================================
     // 🔧 解析 CSV 單列
     // =============================================
@@ -252,7 +249,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
                 // 從地圖模式分享出去的連結：回到地圖模式，直接開那一台的詳情（桌機側欄／手機 bottom sheet）
                 setView('map');
                 if (isMobileMapLayout()) {
-                  openMobileSheetSummary(exactTarget, { preferFull: true });
+                  openMobileMachine(exactTarget, { expand: true });
                 } else {
                   openDesktopSidebar(exactTarget);
                 }
@@ -361,19 +358,6 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     export function applyFilters() {
       const kw = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
-      // 偵測搜尋關鍵字「從無到有」／「從有到無」的轉折：只有這兩個時間點要記住／還原搜尋前的層級，
-      // 中途繼續打字、或機台/作品/縣市那些篩選 pill 變動，都走下面一般的「看這次變動前是哪一層」邏輯。
-      const isMobile = isMobileMapLayout();
-      let clearedSearch = false;
-      if (isMobile) {
-        if (kw && !prevSearchKw) {
-          sheetLevelBeforeSearch = sheetLevel; // 從無到有：記住搜尋開始那一刻原本停在哪一層
-        } else if (!kw && prevSearchKw && sheetLevelBeforeSearch != null) {
-          clearedSearch = true; // 從有到無：等一下要還原成搜尋前那一層，不是看清空當下剛好停在哪
-        }
-      }
-      prevSearchKw = kw;
-
       currentFiltered = allLocations.filter(loc => {
         const matchFilters = FILTER_CONFIG.every(cfg => {
           const selected = filterState[cfg.key];
@@ -387,26 +371,9 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       syncCount(currentFiltered.length);
       syncSearchUrl(); // 網址列即時反映目前的搜尋/篩選狀態，複製網址列就等於分享這個結果
 
-      if (map) {
-        const priorLevel = clearedSearch ? sheetLevelBeforeSearch : sheetLevel; // 篩選前使用者原本停留的層級；renderMapLocations 內部會強制收到 peek，這裡要先記住才能決定要不要復原
-        renderMapLocations(currentFiltered);
-        if (isMobile) {
-          if (clearedSearch) {
-            // 清空搜尋：還原成搜尋開始前那一層，不管搜尋期間自己展開到哪
-            applySheetLevel(priorLevel);
-            sheetLevelBeforeSearch = null;
-          } else if (priorLevel === 'peek') {
-            // 原本就在 peek：有結果就展開到 mid 方便直接看，不用自己往上拉；0 筆結果維持 peek（反正只有空狀態文字）
-            if (currentFiltered.length > 0) {
-              applySheetLevel('mid');
-              gtag('event', 'sheet_auto_expand', { device: getDeviceType() });
-            }
-          } else {
-            // 原本已經自己拉到 mid／full 在瀏覽：篩選結果變動不去動它，復原回原本那一層
-            applySheetLevel(priorLevel);
-          }
-        }
-      }
+      // 手機地圖的卡片輪播由 renderMapLocations → map-mobile.js onMobileDataChanged 重排；
+      // 篩選後畫面裡一台都沒有時會自動把地圖移到結果上（v42 起沒有 sheet 層級要還原）
+      if (map) renderMapLocations(currentFiltered);
       trackFilterResult(currentFiltered.length);
       trackSearchNoResult(kw, currentFiltered.length);
     }
@@ -747,11 +714,6 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       setTimeout(() => t.classList.remove('show'), 2000);
     }
 
-    // =============================================
-    // 📋 Bottom Sheet 手勢（mobile 地圖模式）
-    // 拖曳 handle 時即時跟手；放開時依拖曳距離判斷停在哪一層。
-    // 三檔（peek／mid／full）列表跟詳情共用；每次手勢最多移動一層。
-    // =============================================
 
 
     const lightbox = createLightbox('lightbox', 'lightboxImg'); // 開關邏輯共用，見 utils.js
