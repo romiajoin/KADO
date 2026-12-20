@@ -99,9 +99,6 @@ export function initMobileMapUi() {
     }
   });
 
-  window.addEventListener('resize', () => { if (isMobileMapLayout()) updateBottomInset(); });
-  updateBottomInset();
-
   // 真的有觸控／滾輪＝使用者自己在動地圖：立刻解除「忽略程式移動」的時間窗，
   // 不然自動定位或 flyTo 後的那段時間內，使用者的拖曳不會讓輪播重排
   const userMoved = () => { ignoreMoveUntil = 0; userInteracted = true; };
@@ -111,19 +108,62 @@ export function initMobileMapUi() {
   map.on('dragstart', userMoved);
   map.on('zoomstart', () => { if (Date.now() >= ignoreMoveUntil) userInteracted = true; });
 
+  initLocatePrompt();
   maybeAutoLocate();
 }
 
-// 進入地圖時：瀏覽器已經允許過定位（用過「依距離排序」或定位按鈕）就直接定位、放大到所在地，不會跳出詢問。
-// 還沒問過、拒絕過都不主動問（一進來就跳權限詢問，被拒絕後網站就不能再問了）。
+// 進入地圖時，依瀏覽器的定位權限狀態分三種：
+// ・已經允許過（用過「依距離排序」或定位按鈕）：直接定位、放大到所在地，不會跳出詢問。
+// ・還沒問過：在地圖上浮一張小卡，使用者按「使用我的位置」才請求（一進來就跳權限詢問，被拒絕後網站就不能再問了）；按「略過」就記下來不再顯示。
+// ・拒絕過：不打擾，維持全台視角。
 // 只在這次載入第一次打開地圖時做一次；分享連結直接開某一台時不做（openMobileMachine 會先把 userInteracted 設起來）。
 function maybeAutoLocate() {
   if (!isMobileMapLayout() || !navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return;
   navigator.permissions.query({ name: 'geolocation' }).then((status) => {
-    if (status.state !== 'granted' || userInteracted) return;
-    const btn = document.querySelector('.mm-locate-btn');
-    locateMe(btn, { trigger: 'auto' });
+    if (userInteracted) return;
+    if (status.state === 'granted') {
+      const btn = document.querySelector('.mm-locate-btn');
+      locateMe(btn, { trigger: 'auto' });
+    } else if (status.state === 'prompt') {
+      maybeShowLocatePrompt();
+    }
   }).catch(() => { /* 舊版瀏覽器不支援查詢 geolocation 權限：維持全台視角 */ });
+}
+
+const GEO_PROMPT_SKIP_KEY = 'geo_prompt_skipped';
+
+function maybeShowLocatePrompt() {
+  const el = $('mmLocatePrompt');
+  if (!el) return;
+  try {
+    if (localStorage.getItem(GEO_PROMPT_SKIP_KEY) === 'true') return;
+    if (localStorage.getItem('geo_permission_denied') === 'true') return;
+  } catch (e) { return; }
+  el.hidden = false;
+  gtag('event', 'map_locate_prompt', { action: 'shown', device: getDeviceType() });
+}
+
+function hideLocatePrompt() {
+  const el = $('mmLocatePrompt');
+  if (!el || el.hidden) return;
+  el.hidden = true;
+}
+
+function initLocatePrompt() {
+  const el = $('mmLocatePrompt');
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-locate-prompt]');
+    if (!b) return;
+    if (b.dataset.locatePrompt === 'skip') {
+      try { localStorage.setItem(GEO_PROMPT_SKIP_KEY, 'true'); } catch (err) { /* ignore */ }
+      gtag('event', 'map_locate_prompt', { action: 'skip', device: getDeviceType() });
+      hideLocatePrompt();
+      return;
+    }
+    gtag('event', 'map_locate_prompt', { action: 'accept', device: getDeviceType() });
+    locateMe(document.querySelector('.mm-locate-btn'), { trigger: 'prompt' }); // 會先收起小卡
+  });
 }
 
 // ---------------------------------------------
@@ -219,16 +259,6 @@ function visibleCenter() {
   const size = map.getSize();
   const bottom = Math.max(size.y - bottomInset(), size.y * 0.3);
   return map.containerPointToLatLng([size.x / 2, bottom / 2]);
-}
-
-// 右下角控制鈕跟著輪播／sheet 上緣移動（CSS 讀 --mm-bottom）
-function updateBottomInset() {
-  const mapView = $('mapView');
-  if (!mapView) return;
-  mapView.style.setProperty('--mm-bottom', Math.round(bottomInset()) + 'px');
-  // 上緣是場地橫條／sheet 時，控制鈕離它 8px；上緣是輪播時，輪播自己有 4px 上內距，所以只再留 4px，看起來一樣是 8px
-  const venueBar = $('mmVenue');
-  mapView.style.setProperty('--mm-gap', (sheetLoc || (venueBar && !venueBar.hidden)) ? '8px' : '4px');
 }
 
 function groupToCard(g) {
@@ -352,12 +382,10 @@ function renderCards() {
     carousel.innerHTML = data.length
       ? `<div class="mm-card mm-card-empty"><span class="mm-card-name">這個範圍沒有機台</span><span class="mm-card-sub">拖動或縮小地圖看看，或</span><button type="button" class="mm-link-btn" data-mm-action="fit-all">顯示全部 ${data.length} 筆結果</button></div>`
       : `<div class="mm-card mm-card-empty"><span class="mm-card-name">找不到符合的地點 இдஇ</span><span class="mm-card-sub">換個關鍵字或篩選條件試試</span></div>`;
-    updateBottomInset();
     return;
   }
   let html = cards.map(cardHtml).join('');
   carousel.innerHTML = html;
-  updateBottomInset();
 }
 
 function onCarouselClick(e) {
@@ -499,7 +527,6 @@ function renderVenueBar() {
   if (mode !== 'venue' || !venueLocs) {
     bar.hidden = true;
     bar.innerHTML = '';
-    updateBottomInset();
     return;
   }
   const first = venueLocs[0];
@@ -512,7 +539,6 @@ function renderVenueBar() {
     ${SHOW_VENUE_NAV ? `<a class="mm-btn-primary mm-btn-sm" href="${navUrl(first)}" target="_blank" rel="noopener" data-gmaps-track data-machine-id="${esc(first.id)}" data-source="map_venue_bar">${NAV_ICON_SVG}導航</a>` : ''}
     <button type="button" class="mm-icon-btn" data-mm-action="exit-venue" aria-label="回到全部機台">${CLOSE_BTN_ICON_SVG}</button>`;
   bar.hidden = false;
-  updateBottomInset();
 }
 
 // ---------------------------------------------
@@ -620,7 +646,6 @@ function applySheetHeight() {
     toggle.setAttribute('aria-expanded', String(sheetExpanded));
   }
   sheet.style.height = (sheetExpanded ? expandedHeight() : collapsedHeight()) + 'px';
-  updateBottomInset();
 }
 
 function setSheetExpanded(on) {
@@ -630,6 +655,25 @@ function setSheetExpanded(on) {
   if (!on) $('mmSheetBody').scrollTop = 0;
   applySheetHeight();
   gtag('event', 'sheet_toggle', { state: on ? 'full' : 'summary', device: getDeviceType() });
+}
+
+// handle 下方的位置圓點：最多 5 顆，目前這台放大，窗口兩端若還有更多就縮小（不能點，只提示「還有別台」）
+function renderSheetDots() {
+  const el = $('mmSheetDots');
+  if (!el) return;
+  const n = cards.length;
+  const pos = cards.indexOf(sheetLoc);
+  if (n < 2 || pos < 0) { el.innerHTML = ''; return; }
+  const size = Math.min(5, n);
+  const start = Math.max(0, Math.min(pos - Math.floor(size / 2), n - size));
+  let html = '';
+  for (let i = start; i < start + size; i++) {
+    let cls = 'm';
+    if (i === pos) cls = 'on';
+    else if ((i === start && start > 0) || (i === start + size - 1 && start + size < n)) cls = 's';
+    html += `<i class="${cls}"></i>`;
+  }
+  el.innerHTML = html;
 }
 
 function openSheet(loc, { expand = false } = {}) {
@@ -642,6 +686,7 @@ function openSheet(loc, { expand = false } = {}) {
   body.innerHTML = sheetHtml(loc);
   if (sheetExpanded && !sheetHasMore()) sheetExpanded = false;
   body.scrollTop = 0;
+  renderSheetDots();
   sheet.classList.add('open');
   sheet.setAttribute('aria-hidden', 'false');
   $('mapView').classList.add('mm-sheet-open');
@@ -707,7 +752,6 @@ function closeSheet(method, { silent = false, fromHistory = false } = {}) {
     try { history.back(); } catch (e) { /* ignore */ }
   }
   scrollToIndex(activeIdx, false);
-  updateBottomInset();
 }
 
 function stepSheet(dir, method) {
@@ -730,6 +774,7 @@ function stepSheet(dir, method) {
   body.innerHTML = sheetHtml(sheetLoc);
   if (sheetExpanded && !sheetHasMore()) sheetExpanded = false;
   body.scrollTop = 0;
+  renderSheetDots();
   applySheetHeight();
   requestAnimationFrame(() => panLocIntoView(sheetLoc));
   gtag('event', 'map_sheet_step', { direction: dir > 0 ? 'next' : 'prev', method, device: getDeviceType() });
@@ -839,8 +884,9 @@ function refreshDistanceLabels() {
   setActive(Math.max(0, idx), { pan: false });
 }
 
-// trigger：'button'（右下定位鈕）／'auto'（進地圖時權限已允許，見 maybeAutoLocate）
+// trigger：'button'（右下定位鈕）／'prompt'（定位詢問小卡的「使用我的位置」）／'auto'（進地圖時權限已允許，見 maybeAutoLocate）
 function locateMe(btn, { trigger = 'button' } = {}) {
+  if (trigger !== 'auto') hideLocatePrompt(); // 不管是按小卡還是右下定位鈕，都不用再問了
   if (!navigator.geolocation) { if (trigger !== 'auto') toast('此裝置不支援定位功能'); return; }
   if (btn) btn.classList.add('loading');
   navigator.geolocation.getCurrentPosition(

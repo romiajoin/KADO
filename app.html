@@ -223,6 +223,20 @@
       <div id="map"></div>
       <!-- 手機地圖（≤991px）：底部卡片輪播＋同地點標頭＋摘要 sheet，由 js/ui/map-mobile.js 控制；桌機用 CSS 隱藏 -->
       <div class="mm-ui" id="mmUi">
+        <!-- 第一次進地圖、瀏覽器還沒問過定位時才出現；按「使用我的位置」才會跳出瀏覽器的詢問 -->
+        <div class="mm-locate-prompt" id="mmLocatePrompt" role="region" aria-label="定位" hidden>
+          <div class="mm-locate-prompt-head">
+            <div class="mm-locate-prompt-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
+            <div class="mm-locate-prompt-text">
+              <div class="mm-locate-prompt-title">顯示你附近的機台？</div>
+              <div class="mm-locate-prompt-sub">地圖會移到你所在的位置，卡片也會顯示距離</div>
+            </div>
+          </div>
+          <div class="mm-locate-prompt-actions">
+            <button type="button" class="mm-locate-yes" data-locate-prompt="yes">使用我的位置</button>
+            <button type="button" class="mm-locate-skip" data-locate-prompt="skip">略過</button>
+          </div>
+        </div>
         <div class="mm-venue" id="mmVenue" hidden></div>
         <div class="mm-carousel" id="mmCarousel" aria-label="地圖範圍內的機台">
           <!-- skeleton：資料回來後 map-mobile.js 整段覆蓋 -->
@@ -231,7 +245,7 @@
         </div>
       </div>
       <section class="mm-sheet" id="mmSheet" aria-label="機台資訊" aria-hidden="true">
-        <div class="mm-sheet-handle" data-mm-action="expand" aria-hidden="true"><span></span></div>
+        <div class="mm-sheet-handle" data-mm-action="expand" aria-hidden="true"><span></span><div class="mm-sheet-dots" id="mmSheetDots"></div></div>
         <div class="mm-sheet-body" id="mmSheetBody"></div>
         <!-- 關閉鈕固定在右上，不跟內容捲動／左右滑 -->
         <button type="button" class="mm-icon-btn mm-sheet-close" data-mm-action="close" aria-label="收回卡片"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-429 316-265q-11 11-25 10.5T266-266q-11-11-11-25.5t11-25.5l163-163-164-164q-11-11-10.5-25.5T266-695q11-11 25.5-11t25.5 11l163 164 164-164q11-11 25.5-11t25.5 11q11 11 11 25.5T695-644L531-480l164 164q11 11 11 25t-11 25q-11 11-25.5 11T644-266L480-429Z"/></svg></button>
