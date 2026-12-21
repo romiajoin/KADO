@@ -11,3 +11,4 @@ Claude outputs/
 .env*
 .wrangler
 .DS_Store
+snapshots/

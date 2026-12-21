@@ -34,12 +34,35 @@ export { getEndingBadge };
       else setTimeout(fn, 50);
     }
 
-    export function renderGrid(data) {
+    // 同名稱＋同期間限定＋同場地的機台併成一張卡（例：同一個聖誕城裡 6 個作品）。
+    // 常態機（沒有期間限定）也併：名稱＋場地相同、且都沒有期間限定。沒填場地時改用城市＋地址比對；組別出現的位置以第一台為準，所以不影響排序結果。
+    export function groupLocations(list) {
+      const out = [];
+      const map = new Map();
+      list.forEach((loc) => {
+        // 地點依據：有填場地就用場地；沒填場地時改用城市＋地址（去掉空白後比對）。沒有場地也沒有地址就不合併
+        const place = loc.venue
+          ? 'v:' + loc.venue
+          : loc.addr ? 'a:' + (loc.city || '') + (loc.addr || '').replace(/\s+/g, '') : '';
+        if (!place) { out.push({ loc, group: null }); return; }
+        const key = [loc.name, loc.limited || '', place].join('||');
+        const hit = map.get(key);
+        if (hit) { hit.group.push(loc); return; }
+        const item = { loc, group: [loc] };
+        map.set(key, item);
+        out.push(item);
+      });
+      out.forEach((it) => { if (it.group && it.group.length < 2) it.group = null; });
+      return out;
+    }
+
+    export function renderGrid(rawData) {
+      const data = groupLocations(rawData);
       const token = ++gridRenderToken;
       if (gridObserver) { gridObserver.disconnect(); gridObserver = null; }
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
-      document.getElementById('countBadge').textContent = data.length;
+      document.getElementById('countBadge').textContent = rawData.length;
 
       if (data.length === 0) {
         grid.innerHTML = '<div class="empty-state">找不到符合的地點 இдஇ</div>';
@@ -48,7 +71,7 @@ export { getEndingBadge };
 
       const appendRange = (from, to) => {
         const frag = document.createDocumentFragment();
-        for (let i = from; i < to && i < data.length; i++) frag.appendChild(buildGridCard(data[i], i));
+        for (let i = from; i < to && i < data.length; i++) frag.appendChild(buildGridCard(data[i].loc, i, data[i].group));
         grid.appendChild(frag);
       };
 
@@ -80,7 +103,7 @@ export { getEndingBadge };
       }
     }
 
-    function buildGridCard(loc, i) {
+    function buildGridCard(loc, i, group) {
       {
         const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.city + loc.addr)}`;
         const imgs = loc.image
@@ -123,16 +146,17 @@ export { getEndingBadge };
         card.innerHTML = `
           <div class="card-top">
             <div class="card-badge-row">
-            <div class="type-badge ${machineTypeClass(loc.type)}">${MACHINE_TYPE_BADGE_ICON[loc.type] || ''} ${loc.type}</div>
+            <div class="card-type-badges">${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}</div>
             ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
             </div>
             <div class="card-name">${loc.name}</div>
             ${loc.limited ? `<div class="card-limited">期間限定：${loc.limited}</div>` : ''}
             <div class="card-tags">
-              ${loc.character ? `<span class="tag">${loc.character}</span>` : ''}
               ${loc.city ? `<span class="tag">${loc.city}</span>` : ''}
               ${loc.venue ? `<span class="tag">${loc.venue}</span>` : ''}
+              ${!group && loc.character ? `<span class="tag tag-work">${loc.character}</span>` : ''}
             </div>
+            ${group ? `<div class="card-works">${[...new Set(group.map(g => g.character || g.name))].map(label => `<span class="tag tag-work">${label}</span>`).join('')}</div>` : ''}
           </div>
           <div class="card-actions">
             <a href="${googleMapsUrl}" target="_blank" class="btn-gmaps" data-gmaps-track data-machine-id="${loc.id}" data-source="grid"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 在 Google Maps 查看 →</a>
@@ -141,16 +165,19 @@ export { getEndingBadge };
         `;
 
         if (hasDetail) {
-          const openDetail = function() {
+          const openDetail = function(target) {
+            const sel = target || loc;
+            const selImgs = sel === loc ? imgs
+              : (sel.image ? sel.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : []);
             // GA: card_click
             gtag('event', 'card_click', {
-              machine_id: loc.id,
-              machine_name: loc.name,
-              machine_type: loc.type,
+              machine_id: sel.id,
+              machine_name: sel.name,
+              machine_type: sel.type,
               source: 'grid',
               device: getDeviceType(),
             });
-            openGridModal(loc, imgs, googleMapsUrl, 'grid_modal');
+            openGridModal(sel, selImgs, googleMapsUrl, 'grid_modal', group);
           };
           // 整張卡片都可以點擊展開詳情，「在 Google Maps 查看」連結是獨立操作，
           // 點擊時要排除掉（不能讓卡片的 click handler 也跟著把詳情彈窗打開）。

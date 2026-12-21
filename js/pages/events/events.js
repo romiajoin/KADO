@@ -462,7 +462,20 @@ function trackEventsFilterResult() {
 // 快速篩選：今日活動 & 有抽卡／相卡機。跟分類/作品/縣市 pill 共用 .filter-pill
 // 視覺樣式，但這兩顆沒有下拉面板，純粹點擊 toggle active（再點一次變回未選取＝clear），
 // 用 button 自己的 classList 當狀態來源，不用額外的 checked 屬性。
+// 兩顆 pill 被 positionQuickFilterGroup() 搬進 #eventsFilterBar 後，filterWidget.render()
+// 會 innerHTML='' 把它們從 DOM 刪掉（getElementById 就再也找不到）。網址帶參數載入
+// （例如 ?view=calendar）時會多 render 一次，pill 因此永久消失，所以在這裡先留住元素參照，
+// 後面一律用 quickPill() 取，被清掉的元素（事件監聽器還在）才能再搬回去。
+const quickPillRefs = {};
+function quickPill(id) {
+  return quickPillRefs[id] || document.getElementById(id);
+}
+
 function initQuickFilters() {
+  ['eventsTimeFilterPill', 'eventsMachineFilterPill'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) quickPillRefs[id] = el;
+  });
   const ongoingPill = document.getElementById('eventsTimeFilterPill');
   const machinePill = document.getElementById('eventsMachineFilterPill');
   
@@ -490,8 +503,8 @@ function initQuickFilters() {
 }
 
 function renderQuickFilters() {
-  const ongoingPill = document.getElementById('eventsTimeFilterPill');
-  const machinePill = document.getElementById('eventsMachineFilterPill');
+  const ongoingPill = quickPill('eventsTimeFilterPill');
+  const machinePill = quickPill('eventsMachineFilterPill');
   
   if (ongoingPill) {
     ongoingPill.classList.toggle('active', eventsTimeFilter.ongoingOnly);
@@ -514,8 +527,8 @@ function renderQuickFilters() {
 // 兩顆各自是 .filter-scroll 的獨立子元素（沒有额外的 .quick-filter-group wrapper），
 // 這樣才能吃到 .filter-scroll 的 gap:12px，跟類型/作品/縣市 pill 間距一致。
 function positionQuickFilterGroup() {
-  const ongoingPill = document.getElementById('eventsTimeFilterPill');
-  const machinePill = document.getElementById('eventsMachineFilterPill');
+  const ongoingPill = quickPill('eventsTimeFilterPill');
+  const machinePill = quickPill('eventsMachineFilterPill');
   if (!ongoingPill && !machinePill) return;
   const bar = document.getElementById('eventsFilterBar');
   if (!bar) return;
@@ -903,7 +916,7 @@ function setView(view) {
   // 該檢視下語意重複，比照 .sort-group 用 hidden 隱藏。「有抽卡 / 相卡機」
   // 兩個檢視都要顯示，不受這條影響。狀態本身不會被清掉，見 visibleEvents()
   // 篩選鏈裡 state.view === 'calendar' 的繞過判斷。
-  const timeFilterPillEl = document.getElementById('eventsTimeFilterPill');
+  const timeFilterPillEl = quickPill('eventsTimeFilterPill');
   if (timeFilterPillEl) timeFilterPillEl.hidden = view !== 'collage';
   applyCollageContainers();
   renderAll();
@@ -1704,6 +1717,9 @@ document.querySelectorAll('.report-link').forEach((link) => {
       });
       filterWidget.render(); // 依還原後的 eventsFilterState 重新畫 pill 選中狀態
       positionQuickFilterGroup();
+      // filterWidget.render() 會清空整個 #eventsFilterBar，連排序鈕（.sort-group）一起刪掉，要補畫
+      sortWidget.render(document.getElementById('eventsFilterBar'));
+      renderQuickFilters();
       if (urlView === 'calendar') setView('calendar');
       if (urlLayout === 'list') setCollageLayout('list');
       renderAll();

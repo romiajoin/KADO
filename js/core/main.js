@@ -568,8 +568,9 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       }
     }, true);
 
-    export function openGridModal(loc, imgs, googleMapsUrl, source = 'grid_modal') {
+    export function openGridModal(loc, imgs, googleMapsUrl, source = 'grid_modal', group = null) {
       const mid = 'modal-carousel';
+      const buildImgHtml = (loc, imgs) => {
       let imgHtml = '';
       if (imgs.length === 1) {
         imgHtml = `<div class="popup-img-wrap"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${loc.name}" /></div>`;
@@ -588,38 +589,134 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
             </div>
           </div>`;
       }
+      return imgHtml;
+      };
 
       // 只算一次，避免同一個判斷式呼叫兩次（grid.js／map.js 都已經是這樣寫，這裡補齊）
+      const buildHtml = (loc, imgs) => {
       const endingBadge = getEndingBadge(loc.limited);
-
-      document.getElementById('gridModalContent').dataset.machineId = loc.id;
-      document.getElementById('gridModalContent').innerHTML = `
+      const imgHtml = buildImgHtml(loc, imgs);
+      return `
         <div class="modal-badge-row modal-type-badge">
-          <div class="type-badge ${machineTypeClass(loc.type)}">${MACHINE_TYPE_BADGE_ICON[loc.type] || ''} ${loc.type}</div>
+          ${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}
           ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
         </div>
         <div class="modal-header">
           ${machineTitleHtml(loc, { source })}
         </div>
         ${loc.limited ? `<div class="popup-limited">期間限定：${loc.limited}</div>` : ''}
+        <div class="modal-shared">
         <div class="modal-info-section">
           ${loc.venue ? `<div class="popup-addr">場地：${loc.venue}</div>` : ''}
           ${loc.addr ? `<div class="popup-addr">地址：${loc.addr}</div>` : ''}
-          ${loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="${source}">${loc.character}</button></div>` : ''}
-          ${loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : ''}
-          ${loc.perDraw ? `<div class="popup-addr">價格與張數：${loc.perDraw}</div>` : ''}
+          ${group ? '' : (loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="${source}">${loc.character}</button></div>` : '')}
+          ${group ? '' : (loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : '')}
+          ${group ? '' : (loc.perDraw ? `<div class="popup-addr">價格與張數：${loc.perDraw}</div>` : '')}
           ${loc.hours ? `<div class="popup-addr">營業時間：${loc.hours}</div>` : ''}
-          ${loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : ''}
+          ${group ? '' : (loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : '')}
         </div>
         <div class="popup-actions">
           <a href="${googleMapsUrl}" target="_blank" class="popup-gmaps-link" data-gmaps-track data-machine-id="${loc.id}" data-source="${source}"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 在 Google Maps 查看 →</a>
           <button class="popup-share-btn" onclick="shareLocation('${loc.permId}','${loc.id}','${source}')">分享 ${SHARE_BTN_ICON_SVG}</button>
         </div>
+        </div>
+        ${group ? `<div class="modal-divider"></div>
+        <div class="modal-works-label">目前有 ${group.length} 台機台</div>
+        <div class="modal-works-wrap">
+        <div class="modal-works" role="tablist">${group.map((g, gi) => `<button type="button" role="tab" class="work-chip${g === loc ? ' active' : ''}" data-work-index="${gi}"><span class="type-badge ${machineTypeClass(g.type)}" title="${g.type}">${MACHINE_TYPE_BADGE_ICON[g.type] || ''}</span><span class="work-chip-name">${g.character || g.name}</span></button>`).join('')}</div>
+        <button type="button" class="modal-works-nav-btn prev" data-nav="prev" aria-label="向左捲動機台" disabled>${CAROUSEL_CHEVRON_ICON_SVG}</button>
+        <button type="button" class="modal-works-nav-btn next" data-nav="next" aria-label="向右捲動機台">${CAROUSEL_CHEVRON_ICON_SVG}</button>
+        </div>
+` : ''}
+        <div class="modal-work-detail">
+        ${group ? `        <div class="modal-info-section">
+          ${loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="${source}">${loc.character}</button></div>` : ''}
+          ${loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : ''}
+          ${loc.perDraw ? `<div class="popup-addr">價格與張數：${loc.perDraw}</div>` : ''}
+          ${loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : ''}
+        </div>` : ''}
         ${machineReportButtonsHtml(loc, source)}
         ${imgHtml}
+        </div>
       `;
+      };
+      const content = document.getElementById('gridModalContent');
+      content.dataset.machineId = loc.id;
+      content.innerHTML = buildHtml(loc, imgs);
+      const centerActiveChip = (smooth) => {
+        const row = document.querySelector('#gridModalContent .modal-works');
+        const active = row && row.querySelector('.work-chip.active');
+        if (!row || !active) return;
+        const r = row.getBoundingClientRect();
+        const a = active.getBoundingClientRect();
+        const left = row.scrollLeft + (a.left - r.left) - (r.width - a.width) / 2;
+        if (smooth) row.scrollTo({ left, behavior: 'smooth' });
+        else row.scrollLeft = left;
+      };
+      // 機台列左右箭頭（滑鼠使用者用；顯示與否由 CSS：pointer:fine + has-overflow）。
+      // 要在 modal 顯示後才量得到寬度，所以回傳 update 讓下面 show 之後再呼叫一次
+      let updateWorksNav = () => {};
+      if (group) {
+        const wrap = content.querySelector('.modal-works-wrap');
+        const row = wrap.querySelector('.modal-works');
+        const prevBtn = wrap.querySelector('.modal-works-nav-btn.prev');
+        const nextBtn = wrap.querySelector('.modal-works-nav-btn.next');
+        updateWorksNav = () => {
+          wrap.classList.toggle('has-overflow', row.scrollWidth > row.clientWidth + 1);
+          prevBtn.disabled = row.scrollLeft <= 0;
+          nextBtn.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+        };
+        row.addEventListener('scroll', updateWorksNav);
+        [prevBtn, nextBtn].forEach(btn => btn.addEventListener('click', () => {
+          const dir = btn.dataset.nav;
+          row.scrollBy({ left: (dir === 'prev' ? -1 : 1) * row.clientWidth * 0.6, behavior: 'smooth' });
+          gtag('event', 'modal_works_nav_click', { direction: dir, machine_id: loc.id, source, device: getDeviceType() });
+        }));
+      }
+      if (group) {
+        // 切換作品只換「會變的區塊」（類型標籤、共用資訊、作品資訊／回報／圖片），作品列本身不重畫，
+        // 所以捲動位置會保留，選中的那顆再平順捲到中間
+        let current = loc;
+        content.querySelectorAll('.modal-works .work-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const sel = group[Number(chip.dataset.workIndex)];
+            if (!sel || sel === current) return;
+            current = sel;
+            const selImgs = sel.image ? sel.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : [];
+            gtag('event', 'modal_work_switch', { machine_id: sel.id, source, device: getDeviceType() });
+            const tmp = document.createElement('div');
+            tmp.innerHTML = buildHtml(sel, selImgs);
+            const applyContent = () => {
+              if (current !== sel) return; // 等圖片期間又點了別顆，這一輪作廢
+              ['.modal-badge-row', '.modal-shared', '.modal-work-detail'].forEach(q => {
+                const fresh = tmp.querySelector(q);
+                const old = content.querySelector(q);
+                if (fresh && old) old.replaceWith(fresh);
+              });
+              content.dataset.machineId = sel.id;
+            };
+            // 選中的 chip 先立刻切換並開始滑動；下方內容等新圖預載好（最多 350ms）再一次換，避免圖片區塊先空白再撐開
+            content.querySelectorAll('.modal-works .work-chip').forEach(c => {
+              c.classList.toggle('active', c === chip);
+            });
+            if (selImgs.length === 0) {
+              applyContent();
+            } else {
+              let applied = false;
+              const go = () => { if (applied) return; applied = true; applyContent(); };
+              const pre = new Image();
+              pre.onload = go;
+              pre.onerror = go;
+              pre.src = selImgs[0];
+              setTimeout(go, 350);
+            }
+            centerActiveChip(true);
+          });
+        });
+      }
       document.getElementById('gridModal').classList.add('show');
       document.body.style.overflow = 'hidden';
+      if (group) { centerActiveChip(false); updateWorksNav(); requestAnimationFrame(updateWorksNav); }
     }
 
     function closeGridModal(e) {

@@ -183,12 +183,8 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.city + loc.addr)}`;
       const typeBadge = `<div class="type-badge ${machineTypeClass(loc.type)}">${MACHINE_TYPE_BADGE_ICON[loc.type] || ''} ${loc.type}</div>`;
       const endingBadge = getEndingBadge(loc.limited);
-      // badge 群組跟著內容一起捲動（不 sticky）；關閉鈕自己包一層 sticky/高度0 的 wrapper，
-      // 只有它固定貼在可捲動區塊右上角，不會被 badge 群組的排版帶著跑（見 .detail-close-btn-wrap）
+      // badge 群組跟著內容一起捲動；關閉鈕不在這裡，是 app.html 裡 .sidebar 底下的 #detailCloseBtn（捲動區外面，真正固定）
       const headerRow = `
-        <div class="detail-close-btn-wrap">
-          <button class="popup-close-btn detail-close-btn" onclick="closeDetailPanel(false, 'x_button')" aria-label="關閉">${CLOSE_BTN_ICON_SVG}</button>
-        </div>
         <div class="modal-badge-row detail-badge-row">
           ${typeBadge}
           ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
@@ -312,6 +308,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       const listEl = document.getElementById('locationList');
       listEl.classList.remove('card-grid'); // 詳情內容不是卡片清單，不能套用 grid 分欄
       listEl.innerHTML = buildDetailContentHtml(loc, { compact: false });
+      document.querySelector('#mapView .sidebar')?.classList.add('detail-open'); // 顯示 #detailCloseBtn
       desktopDetailOpen = true;
       highlightMarker(loc);
       focusMapOnLocation(loc);
@@ -368,6 +365,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
         gtag('event', 'detail_panel_close', { method, device: getDeviceType() });
       }
       desktopDetailOpen = false;
+      document.querySelector('#mapView .sidebar')?.classList.remove('detail-open');
       document.querySelectorAll('.card-marker.selected').forEach(el => el.classList.remove('selected'));
       if (map) map.closePopup(); // 側欄收回時，順便關掉任何還開著的 cluster popup，兩者維持同步
       if (isMobileMapLayout()) {
@@ -425,9 +423,9 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
           <div class="loc-name">${loc.name}</div>
           ${loc.limited ? `<div class="loc-limited">期間限定：${loc.limited}</div>` : ''}
           <div class="loc-tags">
-            ${loc.character ? `<span class="tag">${loc.character}</span>` : ''}
             ${loc.city ? `<span class="tag">${loc.city}</span>` : ''}
             ${loc.venue ? `<span class="tag">${loc.venue}</span>` : ''}
+            ${loc.character ? `<span class="tag tag-work">${loc.character}</span>` : ''}
           </div>
         </div>`;
     }

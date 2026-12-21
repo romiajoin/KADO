@@ -29,7 +29,7 @@
 
     body {
       font-family: 'Noto Sans TC', sans-serif;
-      background: var(--fill-gray6);
+      background: var(--fill-white);
       color: var(--fill-black);
       height: 100dvh;
       display: flex;
@@ -40,7 +40,7 @@
     /* ===== Header ===== */
     .top-bar {
       flex-shrink: 0;
-      background: var(--fill-gray6);
+      background: var(--fill-white);
     }
     header {
       background: var(--fill-gray-6);
@@ -109,7 +109,7 @@
       padding: 12px 20px 20px 20px;
       display: flex; align-items: center; gap: 16px;
       flex-shrink: 0;
-      background: var(--fill-gray6);
+      background: var(--fill-white);
     }
     .search-box {
       display: flex; align-items: center;
@@ -156,7 +156,7 @@
 
     /* ===== Filter Pills (dropdown) ===== */
     .filter-bar {
-      background: var(--fill-gray6);
+      background: var(--fill-white);
       padding: 0px 20px 20px;
       display: flex; align-items: center; gap: 12px;
       flex-shrink: 0;
@@ -382,18 +382,13 @@
        （跟 .card-badge-row 不同用途：那個是整張卡片寬度兩端對齊，這個只是兩顆 badge 併排） */
     .modal-badge-row { display: flex; align-items: center; gap: 4px; }
     /* 機台詳情面板：badge 列（作品/倒數）留在原本位置，跟著內容一起捲動，不 sticky
-       ——只有下面 .detail-close-btn-wrap 的關閉鈕要固定，兩者不再包在同一個 flex row 裡 */
+       ——關閉鈕在捲動區外面（見下方 #detailCloseBtn），兩者不在同一個 flex row 裡 */
     .detail-badge-row { margin-bottom: 12px; }
-    /* 關閉鈕：wrapper 用 sticky + height:0 固定貼在可捲動區塊右上角、不佔版面高度，
-       捲動詳情內文（badge、圖片、地址...）時鈕本身不會被捲走；按鈕再用 absolute 相對
-       這個 wrapper 定位到右上角。外觀跟 .grid-modal-close 一樣，純圖示、無底色無陰影。 */
-    .detail-close-btn-wrap {
-      position: sticky; top: 0; height: 0; z-index: 6;
-    }
-    .popup-close-btn.detail-close-btn {
-      position: absolute; top: 0; right: 0;
-    }
-
+    /* 機台詳情關閉鈕 #detailCloseBtn：放在 .sidebar 底下、捲動區外面，直接定位在側欄右上角（真正固定，不會隨捲動或橡皮筋回彈移動）。
+       top 8px／right 21px = 原本 sticky 版的位置（.location-list 上方 padding 8px、右側 padding 20px + 側欄 1px 邊框）。
+       只有顯示詳情時（.sidebar.detail-open）才出現。 */
+    #detailCloseBtn { display: none; position: absolute; top: 8px; right: 21px; z-index: 6; }
+    .sidebar.detail-open #detailCloseBtn { display: flex; }
     /* 機台詳情標題：機台屬於某檔 events.html 活動時，標題本身變成連去活動詳情的連結
        （見 js/event-match.js 的 machineTitleHtml()）。列表卡片刻意不重複顯示這個連結，見該檔案註解。 */
     .popup-title.event-title-link {
@@ -472,6 +467,59 @@
       background: var(--fill-gray-8); color: var(--fill-black);
       border: 1px solid var(--fill-gray-64);
     }
+    /* 同場地合併卡：作品膠囊橫向捲動（預留左右 16px 避開 iOS 邊緣返回手勢） */
+    .card-type-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card-works, .modal-works {
+      display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .card-works::-webkit-scrollbar, .modal-works::-webkit-scrollbar { display: none; }
+    .card-works {
+      margin: 0 -16px; padding: 0 16px;
+      /* 左右淡出：寬度等於左右 padding(16px)，未捲動／沒溢出時只落在空白處，不會蓋到 tag */
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+    }
+    /* 機台切換列：同活動頁 .related-machines-wrap——wrap 用負 margin + 16px padding 讓箭頭能疊在 modal 邊緣，
+       捲動列本身不留 padding，所以 chip 在距離 modal 邊緣 16px 的地方被裁掉（不做淡出） */
+    .modal-works-wrap { position: relative; margin: 0 -16px 12px; padding: 0 16px; }
+    .modal-works { margin: 0; padding: 0; }
+    /* 左右箭頭：只給滑鼠使用者（pointer:fine），且內容真的溢出才顯示；樣式同 events.css .related-machines-nav-btn */
+    .modal-works-nav-btn {
+      display: none; position: absolute; top: 50%; transform: translateY(-50%);
+      box-sizing: border-box; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+      border: 1px solid var(--fill-gray-8); background: rgba(255,255,255,0.8);
+      backdrop-filter: blur(4px); color: #000; align-items: center; justify-content: center;
+      cursor: pointer; filter: drop-shadow(0px 4px 12px rgba(28,28,28,0.08)); z-index: 1;
+    }
+    .modal-works-nav-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .modal-works-nav-btn.next svg { transform: scaleX(-1); }
+    .modal-works-nav-btn.prev { left: 4px; }
+    .modal-works-nav-btn.next { right: 4px; }
+    .modal-works-nav-btn:disabled { opacity: .3; cursor: default; pointer-events: none; }
+    @media (pointer: fine) { .modal-works-wrap.has-overflow .modal-works-nav-btn { display: flex; } }
+    .modal-divider { border-top: 1px solid rgba(0,0,0,0.12); margin: 16px 0; }
+    .modal-works-label { font-size: 14px; font-weight: 700; color: var(--fill-black); margin-bottom: 8px; }
+    /* 作品 tag（單台卡、合併卡共用）：白底＋藍框＋深藍字，放在城市／場地 tag 之後 */
+    .tag-work {
+      flex: none; white-space: nowrap; background: var(--fill-white);
+      border-color: var(--fill-blue); color: color-mix(in srgb, var(--fill-blue) 75%, black);
+    }
+    /* 彈窗內切換作品：外觀沿用 .tag，只有選中時加藍底 */
+    /* 外觀與活動頁「相關機台」卡片（events.css .related-machine-item）一致；選中狀態＝hover 外觀 */
+    .modal-works .work-chip {
+      flex: none; white-space: nowrap; cursor: pointer; font-family: inherit; text-align: left;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border-radius: 8px;
+      background: var(--fill-white); color: var(--fill-black);
+      border: 1px solid var(--fill-gray-16);
+    }
+    .modal-works .work-chip:hover { border-color: var(--fill-blue); box-shadow: inset 0 0 0 0.5px var(--fill-blue); }
+    /* 選中：藍底白字；類型圖示維持白底色框 */
+    .modal-works .work-chip.active { background: var(--fill-blue); border-color: var(--fill-blue); color: var(--fill-white); }
+    .modal-works .work-chip .type-badge { flex-shrink: 0; padding: 4px; align-self: center; border-radius: 4px; }
+    .modal-works .work-chip .type-badge svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+    .work-chip-name { font-size: 14px; font-weight: 500; line-height: 1.35; }
     .card-actions { padding: 0px 16px 16px; display: flex; align-items: center; gap: 8px; margin-top: auto; }
     .btn-gmaps {
       display: inline-flex; align-items: center; gap: 2px;
@@ -519,6 +567,7 @@
 
     /* ===== Sidebar ===== */
     .sidebar {
+      position: relative; /* 給 #detailCloseBtn 當定位基準（手機版 ≤991px 另外設 fixed，會蓋掉這行） */
       width: 400px;
       background: var(--off-white);
       border-right: 1px solid var(--gray-16);
@@ -658,11 +707,11 @@
       margin-top: 0px;
     }
     .popup-img-wrap {
-      background: var(--fill-gray-8); border-radius: 8px;
+      background: var(--fill-gray-8); border-radius: 16px;
       padding: 12px; margin-top: 12px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    .popup-img { width: 100%; height: auto; border-radius: 8px; display: block; cursor: zoom-in; }
+    .popup-img { width: 100%; height: auto; border-radius: 12px; display: block; cursor: zoom-in; }
     .popup-gmaps-link {
       display: inline-flex; align-items: center; gap: 2px;
       margin-top: 12px; color: var(--fill-blue) !important;
@@ -744,7 +793,7 @@
     }
     .grid-modal-overlay.show { display: flex; }
     .grid-modal-box {
-      background: var(--fill-gray6); border: 1px solid var(--fill-blue);
+      background: var(--fill-white); border: 1px solid var(--fill-blue);
       border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
       width: 100%; max-width: 400px; max-height: 90vh;
       max-height: min(90vh, 100%); /* iOS Safari：vh 比可見範圍高，改為不超過 overlay 內容區（可見視窗扣掉 padding） */
@@ -1220,7 +1269,7 @@
   body.map-view .top-bar #btnMap { display: none; }
   body.map-view .top-bar #btnGrid {
     width: 44px; height: 44px; padding: 0; border-radius: 50%;
-    background: var(--fill-white); color: var(--fill-black);
+    background: var(--fill-gray6); color: var(--fill-black);
     display: flex; align-items: center; justify-content: center;
   }
   /* 列表模式的切換鈕跟地圖模式同款：只留「另一個檢視」那一顆白色圓鈕（這裡是地圖） */
@@ -1228,7 +1277,7 @@
   body:not(.map-view) .top-bar #btnGrid { display: none; }
   body:not(.map-view) .top-bar #btnMap {
     width: 44px; height: 44px; padding: 0; border-radius: 50%;
-    background: var(--fill-white); color: var(--fill-black);
+    background: var(--fill-gray6); color: var(--fill-black);
     display: flex; align-items: center; justify-content: center;
   }
   body.map-view .top-bar .filter-bar { grid-column: 1 / 3; grid-row: 3; padding: 12px 0 12px 0; min-width: 0; }
@@ -1347,7 +1396,7 @@
   /* ---- 定位詢問小卡（第一次進地圖、瀏覽器還沒問過定位時） ---- */
   .mm-locate-prompt {
     margin: 0 16px; box-sizing: border-box;
-    padding: 14px 14px 12px 16px;
+    padding: 16px 16px 16px 16px;
     display: flex; flex-direction: column; gap: 12px;
     border-radius: 16px;
     background: var(--fill-white);
@@ -1363,11 +1412,11 @@
   }
   .mm-locate-prompt-text { flex: 1; min-width: 0; }
   .mm-locate-prompt-title { font-size: 16px; font-weight: 700; }
-  .mm-locate-prompt-sub { font-size: 13px; line-height: 1.5; color: rgba(28, 28, 28, 0.64); margin-top: 2px; }
+  .mm-locate-prompt-sub { font-size: 14px; line-height: 1.5; color: rgba(28, 28, 28, 0.64); margin-top: 4px; }
   .mm-locate-prompt-actions { display: flex; gap: 8px; }
   .mm-locate-yes, .mm-locate-skip {
     height: 44px; border: none; border-radius: 9999px; cursor: pointer;
-    font: 500 15px 'Noto Sans TC', sans-serif;
+    font: 500 14px 'Noto Sans TC', sans-serif;
   }
   .mm-locate-yes { flex: 1; background: var(--fill-blue); color: var(--fill-white); }
   .mm-locate-skip { width: 88px; background: var(--fill-gray6); color: var(--fill-black); font-weight: 400; }
@@ -1377,8 +1426,8 @@
 
   /* ---- 按鈕 ---- */
   .mm-icon-btn {
-    width: 40px; height: 40px; flex-shrink: 0;
-    border: none; border-radius: 50%; background: var(--fill-white); color: var(--fill-black);
+    width: 32px; height: 32px; flex-shrink: 0;
+    border: none; border-radius: 50%; background: var(--fill-gray-8); color: var(--fill-black);
     display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   .mm-icon-btn:disabled { opacity: 0.3; cursor: default; }
@@ -1426,7 +1475,7 @@
   .mm-sheet.expanded .mm-sheet-body { overflow-y: auto; }
   .mm-sheet-summary { padding: 0 16px 12px; }
   .mm-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding-right: 48px; }
-  .mm-sheet-close { position: absolute; top: 28px; right: 16px; z-index: 3; } /* 手把 28px 高，剛好跟標籤列置中對齊 */
+  .mm-sheet-close { position: absolute; top: 32px; right: 16px; z-index: 3; } /* 手把 28px 高，剛好跟標籤列置中對齊 */
   .mm-sheet-title { margin-top: 12px; }
   .mm-sheet-title .popup-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
   .mm-sheet-meta { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--fill-gray-64); }
@@ -1557,3 +1606,32 @@
 @media (prefers-reduced-motion: reduce) {
   .card-marker.selected .marker-pin::after { animation: none; opacity: 0; }
 }
+
+/* ===== app 頁面：頁面底色是白，搜尋框與篩選／排序按鈕用 --fill-gray6（#F2F2F7）（活動頁也套用）===== */
+.search-box,
+.filter-pill:not(.active),
+.sort-btn {
+  background: var(--fill-gray6);
+}
+/* 桌機左側導覽欄也改白色（app 頁面與活動頁） */
+@media (min-width: 992px) {
+  .app-nav { background: var(--fill-white); }
+}
+
+/* ===== 全站關閉鈕：32px 圓形、半透明黑底（--fill-gray-8），樣式參考 .mm-icon-btn（地圖卡片的圓形圖示鈕）=====
+   用 button.xxx 提高權重，不受 style.css／events.css 載入順序影響；hover 沿用各自原本的藍色。
+   各鈕原本的 position／top／right／transform 保留不動，只補大小與位置換算（中心點維持不變）。 */
+button.filter-sheet-close,
+button.popup-close-btn,
+button.grid-modal-close,
+button.changelog-close,
+button.day-events-close {
+  width: 32px; height: 32px; padding: 0; flex-shrink: 0;
+  border: none; border-radius: 50%;
+  background: var(--fill-gray-8); color: var(--fill-black);
+  display: flex; align-items: center; justify-content: center;
+  line-height: 0; cursor: pointer;
+}
+/* 24px → 32px：左上角往外挪 4px，圓心位置跟原本一樣 */
+button.grid-modal-close { top: 12px; right: 12px; }
+button.popup-close-btn { top: 0; right: 0; }
