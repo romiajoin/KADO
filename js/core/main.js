@@ -8,7 +8,7 @@
 import { getDeviceType, driveUrlToImage, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, machineReportButtonsHtml, submitMachineReport, machineReportedText, matchesSearch } from '../shared/utils.js';
 import { loadEvents } from './events-data.js';
 import { matchMachineToEventRow, machineTitleHtml, stripNoEventLinkTag } from './event-match.js';
-import { renderGrid, sortLocations, getEndingBadge } from '../ui/grid.js';
+import { renderGrid, groupLocations, sortLocations, getEndingBadge } from '../ui/grid.js';
 import { renderSortControl, closeDesktopSortPanel, closeMobileSortSheet } from '../pages/machines/sort.js';
 import { buildFilterOptions, renderFilterBar, FILTER_CONFIG, filterState } from '../pages/machines/filters.js';
 import { map, renderMapLocations, initMap, isMobileMapLayout, openDesktopSidebar } from '../ui/map.js';
@@ -256,7 +256,9 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
               } else {
                 const imgs = exactTarget.image ? exactTarget.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : [];
                 const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${exactTarget.lat},${exactTarget.lng}`;
-                openGridModal(exactTarget, imgs, googleMapsUrl, 'share_modal');
+                // 同場地有多台時跟列表卡片點開一樣帶整組，彈窗會預設選中 ?id= 指定的那一台
+                const group = groupLocations(allLocations).find(it => it.group?.includes(exactTarget))?.group || null;
+                openGridModal(exactTarget, imgs, googleMapsUrl, 'share_modal', group);
               }
             } else if (legacyTarget) {
               // 舊格式連結、靠 A 欄 fallback 找到列，但無法確認是不是原本那一台，刻意不顯示任何內容。
