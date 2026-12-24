@@ -6,8 +6,9 @@
 // 當下的回應時間（實測從 0.3 秒到 8 秒以上都有，還要多一次 307 轉址）。改成打自己網域的
 // /api/sheet，讓 Vercel CDN 把結果快取起來：
 //   - s-maxage=30：30 秒內所有人直接吃 CDN 快取，幾十毫秒回應
-//   - stale-while-revalidate=300：快取過期後 5 分鐘內，先回舊的、背景重新向 Google 抓一份更新快取，
-//     使用者不用等 Google。代價是資料最多晚約 30 秒～5 分鐘出現（機台資料是人工維護，可以接受）
+//   - stale-while-revalidate=3600：快取過期後 1 小時內，先回舊的、背景重新向 Google 抓一份更新快取，
+//     使用者不用等 Google（沒有快取時約要 2 秒）。代價是很久沒人來時，第一個人可能看到最多約 1 小時前的資料，
+//     下一個人就是新的（資料是人工維護，可以接受）
 // 前端（js/shared/utils.js 的 fetchSheetCsv()）打這支失敗時會自動退回直連 Google，所以這支掛掉不影響網站。
 //
 // 只開放白名單分頁（tab 參數），不接受任意網址，避免被當成開放式 proxy。
@@ -33,7 +34,7 @@ module.exports = async (req, res) => {
     if (!upstream.ok) throw new Error('upstream HTTP ' + upstream.status);
     const csv = await upstream.text();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=3600');
     res.status(200).send(csv);
   } catch (err) {
     console.error('api/sheet 抓取失敗：', err);

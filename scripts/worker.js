@@ -65,13 +65,14 @@ async function handleReport(request, env, corsHeaders) {
   }
   const machineName = (body.machineName || '').toString().slice(0, 200);
   const source = (body.source || '').toString().slice(0, 100);
-  const permId = (body.permId || '').toString().trim();
+  const permId = (body.permId || '').toString().trim().slice(0, 100);
   const venue = (body.venue || '').toString().slice(0, 200);
   const machineType = (body.machineType || '').toString().slice(0, 50);
   const character = (body.character || '').toString().slice(0, 200);
   const edition = (body.edition || '').toString().slice(0, 200);
 
-  const key = `report:${machineId}`;
+  // 用永久ID 累計：machineId 是 A 欄流水號，重新編號後會算到別台。沒有永久ID 的舊版頁面才退回流水號
+  const key = `report:${permId || machineId}`;
   const existing = JSON.parse((await env.VISITOR_KV.get(key)) || '{}');
   const record = {
     name: machineName || existing.name || '',

@@ -6,8 +6,8 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KADO！抽卡機在哪</title>
-  <meta name="description" content="動漫抽卡機、相卡機機台，持續更新中！">
+  <title>KADO！台灣抽卡機、相卡機在哪</title>
+  <meta name="description" content="全台動漫抽卡機、相卡機地圖：查哪裡有機台、有哪些作品，可用縣市、作品、店名搜尋，並提供地址、圖片與期間限定資訊，持續更新中！">
 
   <!-- Google tag (gtag.js) -->
   <script>
@@ -15,11 +15,32 @@
    function gtag(){dataLayer.push(arguments);}
    gtag('js', new Date());
 
-   gtag('config', 'G-NGGBNKBJB9');
-   // 延後載入 gtag.js（約 380ms 主執行緒時間）：第一次互動（點擊／按鍵／捲動／觸控）或頁面載入完 3 秒後，先到先載入。
-   // 上面的 gtag() 呼叫都先排進 dataLayer 佇列，gtag.js 載入後會依序補送，事件不會遺失；
-   // 只有「3 秒內就離開、也沒互動」的造訪不會被 GA 記錄。
+   gtag('config', 'G-NGGBNKBJB9', { content_group: 'home_page' });
+   // js_error：只記自己網域的程式（略過瀏覽器外掛與第三方），同一則不重複，每頁最多 3 筆。四份 GA 片段要一起改
    (function () {
+     var seen = [];
+     function report(message, file) {
+       message = String(message).slice(0, 100);
+       if (seen.length >= 3 || seen.indexOf(message + file) >= 0) return;
+       seen.push(message + file);
+       gtag('event', 'js_error', { error_message: message, error_file: file.slice(0, 100) });
+     }
+     function own(url) { return String(url || '').indexOf(location.origin + '/') === 0; }
+     function short(url) { return url.slice(location.origin.length).split('?')[0]; }
+     addEventListener('error', function (e) {
+       if (e.target && e.target.tagName === 'SCRIPT') { if (own(e.target.src)) report('script load failed', short(e.target.src)); return; }
+       if (e.message && own(e.filename)) report(e.message, short(e.filename) + ':' + e.lineno);
+     }, true);
+     addEventListener('unhandledrejection', function (e) {
+       var stack = String((e.reason && e.reason.stack) || '');
+       if (stack.indexOf(location.origin + '/') >= 0) report((e.reason && e.reason.message) || e.reason, 'promise');
+     });
+   })();
+   // 延後載入 gtag.js（約 380ms 主執行緒時間）：第一次互動（點擊／按鍵／捲動／觸控）或頁面載入完、瀏覽器閒下來時（最多再等 1 秒），先到先載入。
+   // 上面的 gtag() 呼叫都先排進 dataLayer 佇列，gtag.js 載入後會依序補送；
+   // gtag.js 還沒載完就換頁，佇列會跟著消失（page_view 也是），所以不要再往後延。
+   (function () {
+     if (location.hostname !== 'kadotw.app') return; // 本機與預覽網址不送 GA；換網域時這裡要一起改
      var loaded = false;
      var evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
      function load() {
@@ -32,7 +53,7 @@
        document.head.appendChild(s);
      }
      evs.forEach(function (e) { addEventListener(e, load, { capture: true, passive: true, once: true }); });
-     addEventListener('load', function () { setTimeout(load, 3000); });
+     addEventListener('load', function () { window.requestIdleCallback ? requestIdleCallback(load, { timeout: 1000 }) : setTimeout(load, 200); });
    })();
   </script>
 
@@ -44,7 +65,8 @@
         "@type": "WebSite",
         "@id": "https://kadotw.app/#website",
         "url": "https://kadotw.app/",
-        "name": "KADO！抽卡機在哪",
+        "name": "KADO！動漫活動・抽卡機",
+        "alternateName": ["KADO", "KADO！抽卡機在哪"],
         "inLanguage": "zh-TW",
         "publisher": { "@id": "https://kadotw.app/#org" }
       },
@@ -86,8 +108,38 @@
   <link rel="modulepreload" href="js/ui/sort-widget.js" />
   <link rel="modulepreload" href="js/ui/filter-widget.js" />
   <link rel="modulepreload" href="js/ui/basemap.js" />
+  <!-- 開場畫面（樣式見 style.css「開場畫面」；app.html／events-app.html 兩份要一致）：
+       同一個分頁只在剛進網站時出現一次，站內換頁、重新整理都不再出現。
+       資料回來時由 main.js／events.js 呼叫 __hideSplash()；最多蓋 3 秒，慢的話先露出骨架卡片 -->
+  <script>
+    (function () {
+      var root = document.documentElement, shownAt = 0, done = false;
+      window.__hideSplash = function () {};
+      try {
+        var seen = sessionStorage.getItem('kado_splash') || document.referrer.indexOf(location.origin + '/') === 0;
+        sessionStorage.setItem('kado_splash', '1');
+        if (seen) return;
+      } catch (e) { return; } // 不能用 sessionStorage 就不顯示，避免每一頁都出現
+      root.classList.add('splash-on');
+      document.addEventListener('animationstart', function (e) {
+        if (e.animationName === 'splash-logo-in') shownAt = Date.now();
+      });
+      function hide() {
+        root.classList.add('splash-out');
+        setTimeout(function () { root.classList.remove('splash-on', 'splash-out'); }, 300); // 等 CSS 淡出結束
+      }
+      window.__hideSplash = function () {
+        if (done) return;
+        done = true;
+        // logo 已經出現的話至少停 0.6 秒，才不會閃一下；還沒出現就直接收掉
+        setTimeout(hide, shownAt ? Math.max(0, 600 - (Date.now() - shownAt)) : 0);
+      };
+      setTimeout(window.__hideSplash, 3000);
+    })();
+  </script>
 </head>
 <body>
+  <div class="splash" role="status"><span class="sk-sr">載入中…</span><div class="splash-logo"></div></div>
 
   <div class="top-bar" id="topBar">
   <div class="visitor-banner" id="visitorBanner" data-nosnippet style="visibility:hidden;">
@@ -96,7 +148,7 @@
   <header>
     <div class="logo">
       <picture><source media="(min-width: 992px)" srcset="images/logo-stacked.svg" /><img class="logo-icon" src="images/logo.svg" width="216" height="64" alt="" /></picture>
-      <h1 class="visually-hidden">KADO！<span>抽卡機在哪</span></h1>
+      <h1 class="visually-hidden">KADO！台灣抽卡機、相卡機地圖：抽卡機在哪</h1>
     </div>
     <div class="header-right" data-nosnippet>
       <div class="header-info" id="lastUpdated"></div>
@@ -185,10 +237,7 @@
   <main class="content">
     <!-- Grid View -->
     <div id="gridView">
-      <div class="ptr-indicator" id="ptrIndicator"><div class="ptr-spinner"></div></div>
-      <div class="last-updated-list-row" data-nosnippet>
-        <div class="last-updated-list" id="listLastUpdated"></div>
-      </div>
+      <div class="ptr-indicator" id="ptrIndicator"><div class="ptr-spinner"><img class="ptr-still" src="images/loading-pin.svg#still" width="41" height="56" alt="" fetchpriority="low" /><img class="ptr-bounce" src="images/loading-pin.svg" width="41" height="56" alt="" fetchpriority="low" /></div></div>
       <div class="grid" id="grid">
         <!-- skeleton：renderGrid() 會整段 innerHTML 覆蓋；main.js 載入失敗後重試時會還原這份 -->
         <span class="sk-sr" role="status">載入中…</span>
@@ -260,14 +309,6 @@
     <img id="lightboxImg" src="" alt="" />
   </div>
 
-  <!-- Grid Detail Modal -->
-  <div class="grid-modal-overlay" id="gridModal" onclick="closeGridModal(event)">
-    <div class="grid-modal-box">
-      <button class="grid-modal-close" onclick="closeGridModal()" aria-label="關閉"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-429 316-265q-11 11-25 10.5T266-266q-11-11-11-25.5t11-25.5l163-163-164-164q-11-11-10.5-25.5T266-695q11-11 25.5-11t25.5 11l163 164 164-164q11-11 25.5-11t25.5 11q11 11 11 25.5T695-644L531-480l164 164q11 11 11 25t-11 25q-11 11-25.5 11T644-266L480-429Z"/></svg></button>
-      <div class="grid-modal-content" id="gridModalContent"></div>
-    </div>
-  </div>
-
   <!-- Changelog Modal（桌機）／Bottom Sheet（手機）-->
   <div class="changelog-overlay" id="changelogOverlay" onclick="closeChangelog(event)">
     <div class="changelog-panel" onclick="event.stopPropagation()">
@@ -298,6 +339,7 @@
   <script type="module" src="js/core/main.js"></script>
   <script type="module" src="js/shared/changelog.js"></script>
   <script type="module" src="js/shared/back-to-top.js"></script>
+  <script type="module" src="js/shared/logo-hover.js"></script>
   <script type="module" src="js/ui/grid.js"></script>
   <script type="module" src="js/pages/machines/sort.js"></script>
   <script type="module" src="js/ui/map.js"></script>

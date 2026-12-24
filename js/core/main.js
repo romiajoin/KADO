@@ -5,11 +5,12 @@
 // 同時同步 grid 跟地圖」的協調中心。
 // =============================================
 
-import { getDeviceType, driveUrlToImage, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, machineReportButtonsHtml, submitMachineReport, machineReportedText, matchesSearch } from '../shared/utils.js';
+import { getDeviceType, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, createLightbox, handleMachineReportClick, matchesSearch, VISIT_ENTRY } from '../shared/utils.js';
+import { aliasesOf } from '../shared/work-aliases.js';
 import { loadEvents } from './events-data.js';
-import { matchMachineToEventRow, machineTitleHtml, stripNoEventLinkTag } from './event-match.js';
-import { renderGrid, groupLocations, sortLocations, getEndingBadge } from '../ui/grid.js';
-import { renderSortControl, closeDesktopSortPanel, closeMobileSortSheet } from '../pages/machines/sort.js';
+import { matchMachineToEventRow, stripNoEventLinkTag } from './event-match.js';
+import { renderGrid, appendMoreCards, sortLocations } from '../ui/grid.js';
+import { restoreReturnPosition } from '../pages/machines/return-state.js';
 import { buildFilterOptions, renderFilterBar, FILTER_CONFIG, filterState } from '../pages/machines/filters.js';
 import { map, renderMapLocations, initMap, isMobileMapLayout, openDesktopSidebar } from '../ui/map.js';
 import { openMobileMachine } from '../ui/map-mobile.js';
@@ -31,17 +32,18 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
 
     export let allLocations = [];
 
+    // GA 的 perm_id：machine_id 是 A 欄流水號、可能重新編號，永久ID 才能跨時間對到同一台
+    const permIdOf = (machineId) => allLocations.find(l => l.id === machineId)?.permId || null;
+
     export let currentFiltered = [];
     export function setCurrentFiltered(v) { currentFiltered = v; }
-    let viewInitialized = false; // 避免初始化時觸發 view_toggle
-
-    let openSortPanel = false;
 
 
     // =============================================
     // <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 切換視圖
     // =============================================
-    function setView(view) {
+    // auto：頁面初始化或網址參數還原時由程式切換，不是使用者按的，不送 view_toggle
+    function setView(view, { auto = false } = {}) {
       document.getElementById('btnGrid').classList.toggle('active', view === 'grid');
       document.getElementById('btnMap').classList.toggle('active', view === 'map');
       document.getElementById('gridView').classList.toggle('active', view === 'grid');
@@ -49,11 +51,9 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       document.body.classList.toggle('map-view', view === 'map');
       resetTopBarScrollState();
 
-      // GA: view_toggle（跳過頁面初始化那次）
-      if (viewInitialized) {
+      if (!auto) {
         gtag('event', 'view_toggle', { view_mode: view, device: getDeviceType() });
       }
-      viewInitialized = true;
 
       if (view === 'map') {
         initMap();
@@ -123,7 +123,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         // 加上 no-store 讓每次呼叫 loadFromSheet()（初次載入／背景自動刷新／下拉刷新皆同一支函式）
         // 都強制打一次全新請求，不會吃到本地快取的舊 CSV。
         // v36.2：活動分頁的兩個請求（「最後更新」時間戳、機台↔活動比對用的完整活動資料）跟機台請求同時發出，
-        // 但都不擋住列表渲染——列表卡片只需要機台資料，這兩份只影響「最後更新」文字跟詳情彈窗裡的活動連結。
+        // 但都不擋住列表渲染——列表卡片只需要機台資料，這兩份只影響「最後更新」文字跟地圖詳情裡的活動連結。
         // 原本是「機台＋活動時間戳」都回來、再等 loadEvents() 重抓一次活動，才第一次渲染列表。
         // 活動請求失敗不該讓機台清單載入失敗，各自獨立 catch（時間戳→空字串，比對資料→空陣列）。
         // 這兩個活動請求（約 69 KiB 的 CSV）改成列表渲染完之後才發出（見下方 renderGrid 之後那段）：
@@ -143,10 +143,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         // 先只用機台分頁自己的時間顯示「最後更新」；活動分頁較新時，等活動請求回來再換（見下方 applyEventsData）
         const setLastUpdated = (eventsRaw) => {
           const lastUpdatedText = buildLastUpdatedText(machineLastUpdatedRaw, eventsRaw);
-          ['lastUpdated', 'listLastUpdated'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) renderLastUpdated(el, lastUpdatedText);
-          });
+          renderLastUpdated(document.getElementById('lastUpdated'), lastUpdatedText);
         };
         setLastUpdated('');
 
@@ -176,6 +173,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         allLocations = locations;
         currentFiltered = sortLocations(locations);
         renderGrid(currentFiltered);
+        document.documentElement.classList.add('data-ready'); // 筆數這時才顯示（見 style.css .count-badge）
+        window.__hideSplash?.(); // 收掉開場畫面（見 app.html <head>）
         // 地圖側邊清單／bottom sheet 的 skeleton：資料到了就清掉。如果使用者資料回來前就先打開了地圖，
         // initMap() 當時沒資料可畫、skeleton 被保留下來（見 map.js 的空狀態判斷），這裡補畫一次真實清單。
         // 只在清單裡真的還留著 skeleton 時才做，背景自動刷新不會因此重設使用者正在看的地圖／面板狀態。
@@ -207,7 +206,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         // 機台↔活動自動比對（見 js/event-match.js）：活動資料回來後才補上，不擋列表渲染。
         // loadEvents() 內部只抓一次、之後重複呼叫吃快取，代表活動資料在這個分頁存活期間不會再更新，
         // 機台的自動刷新仍正常運作，只是「機台↔活動」的比對結果要重新整理分頁才會反映活動端的異動。
-        // loc.eventMatch 只在點開詳情彈窗當下才讀，晚幾百毫秒補上不影響。
+        // loc.eventMatch 只在點開地圖的機台詳情當下才讀，晚幾百毫秒補上不影響。
         // loc.note 要先比對、再拿掉【不連結活動】標記（比對靠這個標記判斷手動排除，順序不能反）。
         const applyEventsData = async () => {
           const [eventsRaw, eventRows] = await Promise.all([eventsTimestampPromise, eventRowsPromise]);
@@ -218,11 +217,11 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           if (eventsRaw) setLastUpdated(eventsRaw);
         };
         const eventsDataReady = applyEventsData().catch(err => console.error('活動資料比對失敗：', err));
-        // ?id= 單一機台分享連結會立刻開詳情彈窗、標題連結需要比對結果，這個情況要等活動資料；其他情況不等
+        // ?id= 單一機台分享連結會立刻開地圖詳情、標題連結需要比對結果，這個情況要等活動資料；其他情況不等
         if (!silent && new URLSearchParams(window.location.search).get('id')) await eventsDataReady;
 
         // 偵測分享連結 ?id=xxx（只在真正的初次載入處理一次；靜默背景刷新/下拉刷新不重跑，
-        // 不然使用者關掉彈窗後，只要背景刷新一次就又被彈回來）
+        // 不然使用者關掉詳情後，只要背景刷新一次就又被打開）
         if (!silent) {
           const params = new URLSearchParams(window.location.search);
           const urlId = params.get('id');
@@ -230,10 +229,10 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           if (urlId) {
             // 有 ?id= 時走原本「單一機台分享連結」的邏輯（下方），
             // 跟「搜尋結果分享連結」互斥——一個連結只會是其中一種分享類型。
-            // 永久ID是唯一「保證不會連錯機台」的比對依據，只有它比對到才自動開彈窗。
+            // 永久ID是唯一「保證不會連錯機台」的比對依據，只有它比對到才自動打開。
             // A 欄流水號 fallback 只用來判斷「這台機台是否還存在」，藉此避免舊格式連結
             // 被誤判成已下架——但 fallback 找到的那一列不保證還是原本分享者指的那一台
-            // （A 欄之後可能被重新編號、指派給別的機台），所以 fallback 命中時不自動開彈窗，
+            // （A 欄之後可能被重新編號、指派給別的機台），所以 fallback 命中時不自動打開，
             // 只是安靜地正常顯示首頁，不做任何可能出錯的顯示。
             const exactTarget = allLocations.find(l => l.permId === urlId);
             const legacyTarget = exactTarget ? null : allLocations.find(l => l.id === urlId);
@@ -242,33 +241,33 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
               // GA: share_link_opened（分享連結被真的點開，跟 share_click 配對可以算轉換率）
               gtag('event', 'share_link_opened', {
                 machine_id: exactTarget.id,
+                perm_id: exactTarget.permId,
+                entry: VISIT_ENTRY,
                 view: urlView === 'map' ? 'map' : 'grid',
                 device: getDeviceType(),
               });
               if (urlView === 'map') {
                 // 從地圖模式分享出去的連結：回到地圖模式，直接開那一台的詳情（桌機側欄／手機 bottom sheet）
-                setView('map');
+                setView('map', { auto: true });
                 if (isMobileMapLayout()) {
                   openMobileMachine(exactTarget, { expand: true });
                 } else {
                   openDesktopSidebar(exactTarget);
                 }
               } else {
-                const imgs = exactTarget.image ? exactTarget.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : [];
-                const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${exactTarget.lat},${exactTarget.lng}`;
-                // 同場地有多台時跟列表卡片點開一樣帶整組，彈窗會預設選中 ?id= 指定的那一台
-                const group = groupLocations(allLocations).find(it => it.group?.includes(exactTarget))?.group || null;
-                openGridModal(exactTarget, imgs, googleMapsUrl, 'share_modal', group);
+                // 正常情況 api/index.js 已經先轉走了，這裡是伺服器當下抓不到試算表時的備援
+                location.replace(`/places/${encodeURIComponent(exactTarget.permId)}`);
+                return;
               }
             } else if (legacyTarget) {
               // 舊格式連結、靠 A 欄 fallback 找到列，但無法確認是不是原本那一台，刻意不顯示任何內容。
               // GA: share_link_legacy_fallback（追蹤還有多少舊連結落在這個曖昧地帶）
-              gtag('event', 'share_link_legacy_fallback', { machine_id: urlId, device: getDeviceType() });
+              gtag('event', 'share_link_legacy_fallback', { machine_id: urlId, entry: VISIT_ENTRY, device: getDeviceType() });
             } else {
               // 永久ID、A 欄都完全找不到，代表這一列已經整個被刪除、真的下架了
               if (typeof showToast === 'function') showToast('這台機台的資訊已經下架囉');
               // GA: share_link_target_missing（抓多少舊分享連結正在失效）
-              gtag('event', 'share_link_target_missing', { machine_id: urlId, device: getDeviceType() });
+              gtag('event', 'share_link_target_missing', { machine_id: urlId, entry: VISIT_ENTRY, device: getDeviceType() });
             }
           } else {
             // 沒有 ?id=，改偵測「搜尋結果」狀態：?q=關鍵字&type=..&city=..&ip=..&view=map
@@ -289,10 +288,11 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
                 if (val) filterState[cfg.key] = val.split(',').filter(Boolean);
               });
               renderFilterBar(); // 依還原後的 filterState 重新畫 pill 選中狀態
-              if (urlView === 'map') setView('map');
+              if (urlView === 'map') setView('map', { auto: true });
               applyFilters();
               // GA: search_url_restored（帶著搜尋/篩選參數的網址被打開，狀態被還原）
               gtag('event', 'search_url_restored', {
+                entry: VISIT_ENTRY,
                 has_keyword: !!q,
                 has_filter: hasFilterParams,
                 view: urlView === 'map' ? 'map' : 'grid',
@@ -300,6 +300,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
               });
             }
           }
+          restoreReturnPosition(appendMoreCards); // 從地點頁按上一頁回來時，接回原本看到的卡片
         }
 
       } catch (err) {
@@ -311,6 +312,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           gtag('event', 'data_refresh_error', { trigger, device: getDeviceType() });
         } else {
           showLoadError();
+          // GA: data_load_error（初次載入或按重試後仍失敗，使用者看到「資料載入失敗」）
+          gtag('event', 'data_load_error', { source: 'home_page', error_message: String(err && err.message).slice(0, 100), device: getDeviceType() });
         }
       }
     }
@@ -324,6 +327,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     const LIST_SKELETON_HTML = document.getElementById('locationList').innerHTML;
 
     function showLoadError() {
+      window.__hideSplash?.();
       const grid = document.getElementById('grid');
       grid.innerHTML = `
         <div class="empty-state load-error">
@@ -332,6 +336,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           <button type="button" class="load-retry-btn">重新載入</button>
         </div>`;
       grid.querySelector('.load-retry-btn').addEventListener('click', () => {
+        gtag('event', 'data_load_retry', { source: 'home_page', device: getDeviceType() });
         grid.innerHTML = GRID_SKELETON_HTML;
         const listEl = document.getElementById('locationList');
         if (listEl && !allLocations.length) {
@@ -365,7 +370,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           const selected = filterState[cfg.key];
           return selected.length === 0 || selected.includes(loc[cfg.field]);
         });
-        const matchKw = matchesSearch(kw, [loc.name, loc.addr, loc.city, loc.venue, loc.character, loc.edition]);
+        const matchKw = matchesSearch(kw, [loc.name, loc.addr, loc.city, loc.venue, loc.character, loc.edition, ...aliasesOf(loc.character.split('、').map(s => s.trim()))]);
         return matchFilters && matchKw;
       });
       currentFiltered = sortLocations(currentFiltered);
@@ -464,39 +469,18 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     });
 
     // =============================================
-    // 🖱️ 事件委派（輪播、Lightbox）
+    // 🖱️ 事件委派（圖片放大、作品標籤、地圖連結、回報）
     // =============================================
     document.addEventListener('click', function (e) {
-      // Grid carousel
-      const gridBtn = e.target.closest('[data-grid-action]');
-      if (gridBtn) {
-        e.stopPropagation();
-        const action = gridBtn.getAttribute('data-grid-action');
-        // GA: carousel_nav（精簡版，不帶 machine_id，避免同一人滑多張洗版）
-        gtag('event', 'carousel_nav', { direction: action, device: getDeviceType() });
-        const cid = gridBtn.getAttribute('data-grid-cid');
-        const el = document.getElementById(cid);
-        if (!el) return;
-        const imgs = JSON.parse(el.getAttribute('data-imgs'));
-        let idx = parseInt(el.getAttribute('data-index'));
-        idx = action === 'prev' ? (idx - 1 + imgs.length) % imgs.length : (idx + 1) % imgs.length;
-        el.setAttribute('data-index', idx);
-        const img = el.querySelector('.carousel-grid-img');
-        img.src = imgs[idx];
-        img.setAttribute('data-lightbox', imgs[idx]);
-        el.querySelector('.carousel-counter').textContent = (idx + 1) + ' / ' + imgs.length;
-        return;
-      }
-
-      // Lightbox（grid）
+      // 圖片放大（地圖詳情）
       const lb = e.target.closest('[data-lightbox]');
-      if (lb && !e.target.closest('.leaflet-popup-content')) {
+      if (lb) {
         const lbMachineId = lb.closest('[data-machine-id]');
         openLightbox(lb.getAttribute('data-lightbox') || lb.src, lbMachineId ? lbMachineId.dataset.machineId : null);
         return;
       }
 
-      // 作品標籤點擊快速篩選（grid modal／地圖詳情面板共用同一顆按鈕）：改用 data-* 屬性 +
+      // 作品標籤點擊快速篩選（桌機、手機地圖詳情共用同一顆按鈕）：改用 data-* 屬性 +
       // 這裡的事件委派，不再靠 inline onclick + window 掛載，也順便拿掉手動跳脫單引號那段
       // 風險（作品名稱含特殊字元時 inline onclick 字串可能被拼斷），見 CLAUDE.md「作品標籤點擊快速篩選」。
       const charBtn = e.target.closest('.popup-character-link[data-character]');
@@ -513,32 +497,23 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         return;
       }
 
-      // 機台回報確認文字裡的「回報表單」連結：比照上面 gmaps 連結的寫法，原生 <a target="_blank">
-      // 自己負責導頁，這裡只送 GA，不 preventDefault。跟既有「回報表單」連結共用同一個事件名稱
-      // report_click（見下方 .report-link 那段），只是 source 換成 machine_report_confirmation，
-      // 方便在 GA 後台分清楚這次點擊是不是從機台回報確認文字點進來的。
-      const reportFormLink = e.target.closest('[data-report-form-link]');
-      if (reportFormLink) {
-        gtag('event', 'report_click', { source: reportFormLink.dataset.source, device: getDeviceType() });
+      // 地圖詳情的「查看完整頁面」：離開前把網址換成這一台的地圖連結，按上一頁回來時會重新打開同一台
+      const placeLink = e.target.closest('[data-place-link]');
+      if (placeLink) {
+        if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+          history.replaceState(null, '', `/?id=${encodeURIComponent(placeLink.dataset.permId)}&view=map`);
+        }
+        gtag('event', 'place_link_click', {
+          machine_id: placeLink.dataset.machineId, perm_id: placeLink.dataset.permId, source: placeLink.dataset.source, device: getDeviceType(), transport_type: 'beacon',
+        });
         return;
       }
 
-      // 機台狀態回報（「這台還在／不在了」，grid modal／地圖詳情面板共用同一顆按鈕，
-      // 比照上面作品標籤／gmaps 連結的 data-* + 委派寫法，不用 inline onclick + window 掛載）：
-      // 樂觀更新——點下去立刻把整組按鈕換成「已回報」文字，不等 API 回應（見 utils.js
-      // submitMachineReport() 註解，這本來就是低風險小功能，失敗了使用者路過還會再報一次）。
-      const reportBtn = e.target.closest('[data-machine-report]');
-      if (reportBtn) {
-        const { machineId, machineName, reportType, source: reportSource, permId, venue, machineType, machineCharacter, machineEdition } = reportBtn.dataset;
-        submitMachineReport(machineId, machineName, reportType, reportSource, { permId, venue, machineType, character: machineCharacter, edition: machineEdition });
-        gtag('event', 'machine_report', { machine_id: machineId, report_type: reportType, source: reportSource, device: getDeviceType() });
-        const group = reportBtn.closest('[data-report-group]');
-        if (group) group.outerHTML = `<div class="popup-report-group popup-report-done">${machineReportedText(reportType)}</div>`;
-        return;
-      }
+      // 機台回報按鈕與「回報表單」連結（地圖詳情；地點頁也用同一支，見 utils.js）
+      if (handleMachineReportClick(e)) return;
     });
 
-    // Map popup: carousel + lightbox（capture mode，原始版）
+    // 地圖詳情的圖片切換（capture mode）
     document.addEventListener('click', function(e) {
       const btn = e.target.closest('[data-carousel-action]');
       if (btn) {
@@ -559,179 +534,12 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         el.querySelector('.carousel-counter').textContent = (idx + 1) + ' / ' + imgs.length;
         return;
       }
-      // Lightbox（popup）
-      const img = e.target.closest('[data-lightbox]');
-      if (img && e.target.closest('.leaflet-popup-content')) {
-        e.stopPropagation(); e.preventDefault();
-        const carouselImg = img.classList.contains('carousel-img') ? img : (img.querySelector('.carousel-img') || img);
-        const popupMachineId = img.closest('[data-machine-id]');
-        openLightbox(carouselImg.src, popupMachineId ? popupMachineId.dataset.machineId : null);
-        return;
-      }
     }, true);
-
-    export function openGridModal(loc, imgs, googleMapsUrl, source = 'grid_modal', group = null) {
-      const mid = 'modal-carousel';
-      const buildImgHtml = (loc, imgs) => {
-      let imgHtml = '';
-      if (imgs.length === 1) {
-        imgHtml = `<div class="popup-img-wrap"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${loc.name}" /></div>`;
-      } else if (imgs.length > 1) {
-        imgHtml = `
-          <div class="popup-img-wrap">
-            <div class="carousel" id="${mid}" data-index="0" data-imgs='${JSON.stringify(imgs)}'>
-              <div class="carousel-img-wrap">
-                <img src="${imgs[0]}" class="carousel-img popup-img" data-lightbox="${imgs[0]}" alt="${loc.name}" />
-              </div>
-              <div class="carousel-controls">
-                <button class="carousel-btn" data-carousel-action="prev" data-carousel-id="${mid}" aria-label="上一張圖片">${CAROUSEL_CHEVRON_ICON_SVG}</button>
-                <span class="carousel-counter">${1} / ${imgs.length}</span>
-                <button class="carousel-btn carousel-btn-next" data-carousel-action="next" data-carousel-id="${mid}" aria-label="下一張圖片">${CAROUSEL_CHEVRON_ICON_SVG}</button>
-              </div>
-            </div>
-          </div>`;
-      }
-      return imgHtml;
-      };
-
-      // 只算一次，避免同一個判斷式呼叫兩次（grid.js／map.js 都已經是這樣寫，這裡補齊）
-      const buildHtml = (loc, imgs) => {
-      const endingBadge = getEndingBadge(loc.limited);
-      const imgHtml = buildImgHtml(loc, imgs);
-      return `
-        <div class="modal-badge-row modal-type-badge">
-          ${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}
-          ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
-        </div>
-        <div class="modal-header">
-          ${machineTitleHtml(loc, { source })}
-        </div>
-        ${loc.limited ? `<div class="popup-limited">期間限定：${loc.limited}</div>` : ''}
-        <div class="modal-shared">
-        <div class="modal-info-section">
-          ${loc.venue ? `<div class="popup-addr">場地：${loc.venue}</div>` : ''}
-          ${loc.addr ? `<div class="popup-addr">地址：${loc.addr}</div>` : ''}
-          ${group ? '' : (loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="${source}">${loc.character}</button></div>` : '')}
-          ${group ? '' : (loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : '')}
-          ${group ? '' : (loc.perDraw ? `<div class="popup-addr">價格與張數：${loc.perDraw}</div>` : '')}
-          ${loc.hours ? `<div class="popup-addr">營業時間：${loc.hours}</div>` : ''}
-          ${group ? '' : (loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : '')}
-        </div>
-        <div class="popup-actions">
-          <a href="${googleMapsUrl}" target="_blank" class="popup-gmaps-link" data-gmaps-track data-machine-id="${loc.id}" data-source="${source}"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 在 Google Maps 查看 →</a>
-          <button class="popup-share-btn" onclick="shareLocation('${loc.permId}','${loc.id}','${source}')">分享 ${SHARE_BTN_ICON_SVG}</button>
-        </div>
-        </div>
-        ${group ? `<div class="modal-divider"></div>
-        <div class="modal-works-label">目前有 ${group.length} 台機台</div>
-        <div class="modal-works-wrap">
-        <div class="modal-works" role="tablist">${group.map((g, gi) => `<button type="button" role="tab" class="work-chip${g === loc ? ' active' : ''}" data-work-index="${gi}"><span class="type-badge ${machineTypeClass(g.type)}" title="${g.type}">${MACHINE_TYPE_BADGE_ICON[g.type] || ''}</span><span class="work-chip-name">${g.character || g.name}</span></button>`).join('')}</div>
-        <button type="button" class="modal-works-nav-btn prev" data-nav="prev" aria-label="向左捲動機台" disabled>${CAROUSEL_CHEVRON_ICON_SVG}</button>
-        <button type="button" class="modal-works-nav-btn next" data-nav="next" aria-label="向右捲動機台">${CAROUSEL_CHEVRON_ICON_SVG}</button>
-        </div>
-` : ''}
-        <div class="modal-work-detail">
-        ${group ? `        <div class="modal-info-section">
-          ${loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="${source}">${loc.character}</button></div>` : ''}
-          ${loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : ''}
-          ${loc.perDraw ? `<div class="popup-addr">價格與張數：${loc.perDraw}</div>` : ''}
-          ${loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : ''}
-        </div>` : ''}
-        ${machineReportButtonsHtml(loc, source)}
-        ${imgHtml}
-        </div>
-      `;
-      };
-      const content = document.getElementById('gridModalContent');
-      content.dataset.machineId = loc.id;
-      content.innerHTML = buildHtml(loc, imgs);
-      const centerActiveChip = (smooth) => {
-        const row = document.querySelector('#gridModalContent .modal-works');
-        const active = row && row.querySelector('.work-chip.active');
-        if (!row || !active) return;
-        const r = row.getBoundingClientRect();
-        const a = active.getBoundingClientRect();
-        const left = row.scrollLeft + (a.left - r.left) - (r.width - a.width) / 2;
-        if (smooth) row.scrollTo({ left, behavior: 'smooth' });
-        else row.scrollLeft = left;
-      };
-      // 機台列左右箭頭（滑鼠使用者用；顯示與否由 CSS：pointer:fine + has-overflow）。
-      // 要在 modal 顯示後才量得到寬度，所以回傳 update 讓下面 show 之後再呼叫一次
-      let updateWorksNav = () => {};
-      if (group) {
-        const wrap = content.querySelector('.modal-works-wrap');
-        const row = wrap.querySelector('.modal-works');
-        const prevBtn = wrap.querySelector('.modal-works-nav-btn.prev');
-        const nextBtn = wrap.querySelector('.modal-works-nav-btn.next');
-        updateWorksNav = () => {
-          wrap.classList.toggle('has-overflow', row.scrollWidth > row.clientWidth + 1);
-          prevBtn.disabled = row.scrollLeft <= 0;
-          nextBtn.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
-        };
-        row.addEventListener('scroll', updateWorksNav);
-        [prevBtn, nextBtn].forEach(btn => btn.addEventListener('click', () => {
-          const dir = btn.dataset.nav;
-          row.scrollBy({ left: (dir === 'prev' ? -1 : 1) * row.clientWidth * 0.6, behavior: 'smooth' });
-          gtag('event', 'modal_works_nav_click', { direction: dir, machine_id: loc.id, source, device: getDeviceType() });
-        }));
-      }
-      if (group) {
-        // 切換作品只換「會變的區塊」（類型標籤、共用資訊、作品資訊／回報／圖片），作品列本身不重畫，
-        // 所以捲動位置會保留，選中的那顆再平順捲到中間
-        let current = loc;
-        content.querySelectorAll('.modal-works .work-chip').forEach(chip => {
-          chip.addEventListener('click', () => {
-            const sel = group[Number(chip.dataset.workIndex)];
-            if (!sel || sel === current) return;
-            current = sel;
-            const selImgs = sel.image ? sel.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : [];
-            gtag('event', 'modal_work_switch', { machine_id: sel.id, source, device: getDeviceType() });
-            const tmp = document.createElement('div');
-            tmp.innerHTML = buildHtml(sel, selImgs);
-            const applyContent = () => {
-              if (current !== sel) return; // 等圖片期間又點了別顆，這一輪作廢
-              ['.modal-badge-row', '.modal-shared', '.modal-work-detail'].forEach(q => {
-                const fresh = tmp.querySelector(q);
-                const old = content.querySelector(q);
-                if (fresh && old) old.replaceWith(fresh);
-              });
-              content.dataset.machineId = sel.id;
-            };
-            // 選中的 chip 先立刻切換並開始滑動；下方內容等新圖預載好（最多 350ms）再一次換，避免圖片區塊先空白再撐開
-            content.querySelectorAll('.modal-works .work-chip').forEach(c => {
-              c.classList.toggle('active', c === chip);
-            });
-            if (selImgs.length === 0) {
-              applyContent();
-            } else {
-              let applied = false;
-              const go = () => { if (applied) return; applied = true; applyContent(); };
-              const pre = new Image();
-              pre.onload = go;
-              pre.onerror = go;
-              pre.src = selImgs[0];
-              setTimeout(go, 350);
-            }
-            centerActiveChip(true);
-          });
-        });
-      }
-      document.getElementById('gridModal').classList.add('show');
-      document.body.style.overflow = 'hidden';
-      if (group) { centerActiveChip(false); updateWorksNav(); requestAnimationFrame(updateWorksNav); }
-    }
-
-    function closeGridModal(e) {
-      if (e && e.target !== document.getElementById('gridModal')) return;
-      document.getElementById('gridModal').classList.remove('show');
-      document.body.style.overflow = '';
-      // GA: grid_modal_close（method 判斷邏輯比照 changelog_close：e 有值代表背景點擊，undefined 代表 X 按鈕）
-      gtag('event', 'grid_modal_close', { method: e ? 'backdrop_click' : 'x_button', device: getDeviceType() });
-    }
 
     export function trackGmapsClick(id, source) {
       gtag('event', 'gmaps_click', {
         machine_id: id,
+        perm_id: permIdOf(id),
         source: source,
         device: getDeviceType(),
       });
@@ -741,35 +549,28 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     function trackEventTitleClick(machineId, eventId, source) {
       gtag('event', 'event_title_click', {
         machine_id: machineId,
+        perm_id: permIdOf(machineId),
         event_id: eventId,
         source: source,
         device: getDeviceType(),
       });
     }
 
-    // 點「作品」標籤：把該作品名稱塞進搜尋框、篩出同作品所有機台（搜尋比對邏輯本來就吃
-    // loc.character，這裡只是幫使用者代打字）。列表模式（grid modal 觸發）順便關掉 modal、
-    // 切到列表 view；地圖模式（map.js 的側邊欄／bottom sheet 觸發，source='map_detail_panel'）
-    // 刻意不切換 view——applyFilters() 內部會呼叫 renderMapLocations() → closeDetailPanel(true)，
-    // 自動把側邊欄/sheet 收回顯示篩選後的地點列表，維持使用者原本就在地圖模式的心智模型，
-    // 不要無預警跳去列表模式。
+    // 地圖的機台詳情點「作品」：把作品名稱塞進搜尋框、篩出同作品所有機台（搜尋比對邏輯本來就吃
+    // loc.character，這裡只是幫使用者代打字）。刻意不切換 view：applyFilters() 內部會呼叫
+    // renderMapLocations() → closeDetailPanel(true)，自動收回顯示篩選後的地點，使用者留在地圖模式。
     export function filterByCharacter(character, machineId, source) {
-      const wasMapView = document.body.classList.contains('map-view');
-      if (wasMapView) {
-        window.closeDetailPanel(true); // 立刻收合詳情面板，不用等 applyFilters 內部觸發，避免畫面短暫顯示新結果還沒同步的舊詳情
-      } else {
-        closeGridModal();
-      }
+      window.closeDetailPanel(true); // 立刻收合詳情面板，不用等 applyFilters 內部觸發，避免畫面短暫顯示新結果還沒同步的舊詳情
       document.getElementById('searchInput').value = character;
       document.getElementById('searchInputMobile').value = character;
       document.getElementById('clearSearch').style.display = 'block';
       document.getElementById('clearSearchMobile').style.display = 'block';
-      if (!wasMapView) setView('grid');
       applyFilters();
       // GA: character_tag_click（作品標籤點擊，快速篩出同作品機台的使用頻率）
       gtag('event', 'character_tag_click', {
         character: character,
         machine_id: machineId,
+        perm_id: permIdOf(machineId),
         source: source,
         device: getDeviceType(),
       });
@@ -780,21 +581,21 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       // 這個機台對應的 og:title/og:description（見 api/share.js）；
       // 真人點進來後，那支 function 會立刻導回這裡（/?id=xxx），使用體驗不變。
       // 額外帶上 view=map（僅在地圖模式分享時），讓對方點開後回到地圖模式、直接看到這一台的詳情，
-      // 而不是統一收斂成列表模式的彈窗。
+      // 而不是轉到地點頁（/places/…）。
       // 注意：連結網址用 permId（永久不變，跨A欄重新編號依然有效），
       // 但 GA 的 machine_id 維持用 A欄 id，這樣才跟 card_click／trackGmapsClick 等其他事件的
       // machine_id 格式一致，才能在 GA 後台把同一台機台的完整路徑串起來。
       const isMapView = document.body.classList.contains('map-view');
       const url = `${window.location.origin}/api/share?id=${permId}${isMapView ? '&view=map' : ''}`;
       // GA: share_click
-      gtag('event', 'share_click', { machine_id: machineId, source: source || 'unknown', device: getDeviceType() });
+      gtag('event', 'share_click', { machine_id: machineId, perm_id: permId, source: source || 'unknown', device: getDeviceType() });
       // GA: share_result（share_click 只代表按下按鈕，這個補上實際結果：
       // shared＝系統分享面板完成／cancelled＝使用者取消（AbortError）／copied＝已複製連結／failed＝其他失敗）
       const trackShareResult = (result) => {
-        gtag('event', 'share_result', { machine_id: machineId, source: source || 'unknown', result, device: getDeviceType() });
+        gtag('event', 'share_result', { machine_id: machineId, perm_id: permId, source: source || 'unknown', result, device: getDeviceType() });
       };
       if (navigator.share) {
-        navigator.share({ title: 'KADO！抽卡機在哪', url }).then(
+        navigator.share({ title: 'KADO！動漫活動・抽卡機', url }).then(
           () => trackShareResult('shared'),
           (err) => trackShareResult(err && err.name === 'AbortError' ? 'cancelled' : 'failed'),
         );
@@ -821,6 +622,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       // GA: lightbox_open
       gtag('event', 'lightbox_open', {
         machine_id: machineId || null,
+        perm_id: permIdOf(machineId),
         device: getDeviceType(),
       });
     }
@@ -858,7 +660,6 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
 // =============================================
 window.setView = setView;
 window.closeLightbox = closeLightbox;
-window.closeGridModal = closeGridModal;
 window.trackEventTitleClick = trackEventTitleClick;
 window.shareLocation = shareLocation;
 window.syncSearchUrl = syncSearchUrl; // 讓 app.html 的 btnGrid/btnMap onclick 也能手動觸發網址同步
@@ -898,7 +699,10 @@ window.addEventListener('focus', maybeAutoRefresh);
 
   function setIndicatorHeight(px) {
     indicator.style.height = px + 'px';
-    spinner.style.transform = `rotate(${Math.min(px / PULL_TRIGGER_PX, 1) * 360}deg)`;
+    // 圖釘跟著下拉的距離長大，拉到觸發高度時剛好是原尺寸（放開後的彈跳動畫由 .loading 切換）
+    const progress = Math.min(px / PULL_TRIGGER_PX, 1);
+    spinner.style.transform = `scale(${0.4 + progress * 0.6})`;
+    spinner.style.opacity = progress;
   }
 
   container.addEventListener('touchstart', (e) => {
@@ -926,6 +730,7 @@ window.addEventListener('focus', maybeAutoRefresh);
       indicator.classList.add('loading');
       indicator.style.height = PULL_TRIGGER_PX + 'px';
       spinner.style.transform = '';
+      spinner.style.opacity = '';
       gtag('event', 'pull_to_refresh', { device: getDeviceType() });
       loadFromSheet({ silent: true, trigger: 'pull' }).finally(() => {
         refreshing = false;
@@ -946,6 +751,6 @@ window.addEventListener('focus', maybeAutoRefresh);
 
     // 初始化
     initTopBarScroll();
-    setView('grid');
+    setView('grid', { auto: true });
     loadFromSheet();
 

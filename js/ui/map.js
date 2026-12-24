@@ -7,7 +7,7 @@
 // 這裡的 marker click、點地圖空白處、資料重畫在手機上都轉交給 map-mobile.js 的 onMobile*。
 // =============================================
 
-import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, CLOSE_BTN_ICON_SVG, machineReportButtonsHtml } from '../shared/utils.js';
+import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, CLOSE_BTN_ICON_SVG, machineReportButtonsHtml, GMAPS_PIN_SVG, infoListHtml, formatPerDraw, mapsQuery, worksCountText } from '../shared/utils.js';
 import { getEndingBadge } from './grid.js';
 import { driveUrlToImage } from '../shared/utils.js';
 import { allLocations, currentFiltered } from '../core/main.js';
@@ -51,14 +51,42 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
         popupAnchor: [0, -18],
       });
     }
+    // 底圖圖磚回來前蓋一層圖釘動畫（完整 logo 版留給開場畫面），避免第一次開地圖時看到一片空白。
+    // 圖磚載完就淡出；網路慢或圖磚失敗時最多蓋 4 秒，不會一直擋住地圖。
+    function showMapLoading(layer) {
+      if (!layer) return; // ofm 模式是背景載入、沒有回傳圖層，不顯示
+      const el = document.createElement('div');
+      el.className = 'map-loading';
+      el.innerHTML = '<span class="sk-sr" role="status">地圖載入中…</span><img src="/images/loading-pin.svg" width="80" height="110" alt="" />';
+      map.getContainer().appendChild(el);
+      let done = false;
+      const hide = () => {
+        if (done) return;
+        done = true;
+        el.classList.add('hide');
+        setTimeout(() => el.remove(), 300); // 等 CSS 淡出結束
+      };
+      layer.once('load', hide);
+      setTimeout(hide, 4000);
+    }
+
     // =============================================
     // <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 初始化地圖（只一次）
     // =============================================
+    // 桌機的毛玻璃頂列蓋在地圖上方：置中與避開 popup 時要扣掉它的高度。手機的地圖在頂列下面，不用扣
+    const topInset = () => (isMobileMapLayout() ? 0 : document.getElementById('topBar').offsetHeight);
+    // 讓 latlng 落在「看得到的範圍」正中間時，地圖該用的中心點
+    function visibleCenter(latlng, zoom) {
+      return map.unproject(map.project(latlng, zoom).subtract([0, topInset() / 2]), zoom);
+    }
+
     export function initMap() {
       if (map) return;
-      map = L.map('map').setView([23.6, 121.0], 8);
+      map = L.map('map');
+      map.setView(visibleCenter([23.6, 121.0], 8), 8);
       window.map = map; // 給 innerHTML 動態產生的 onclick="map.closePopup()" 用，模組作用域下 map 不會自動變成全域
-      addBasemap(map); // 底圖：預設 CARTO Positron；加 ?basemap=osm|voyager|ofm 可切換（見 basemap.js）
+      const basemapLayer = addBasemap(map); // 底圖：預設 CARTO Positron；加 ?basemap=osm|voyager|ofm 可切換（見 basemap.js）
+      showMapLoading(basemapLayer);
       delete L.Icon.Default.prototype._getIconUrl;
       L.Icon.Default.mergeOptions({
         iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -75,8 +103,9 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
           const mapRect = map.getContainer().getBoundingClientRect();
           const popupRect = container.getBoundingClientRect();
           const pad = 16;
+          const top = mapRect.top + topInset();
           let dx = 0, dy = 0;
-          if (popupRect.top    < mapRect.top    + pad) dy = popupRect.top    - mapRect.top    - pad;
+          if (popupRect.top    < top            + pad) dy = popupRect.top    - top            - pad;
           if (popupRect.bottom > mapRect.bottom - pad) dy = popupRect.bottom - mapRect.bottom + pad;
           if (popupRect.left   < mapRect.left   + pad) dx = popupRect.left   - mapRect.left   - pad;
           if (popupRect.right  > mapRect.right  - pad) dx = popupRect.right  - mapRect.right  + pad;
@@ -161,6 +190,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
           // GA: map_marker_click
           gtag('event', 'map_marker_click', {
             machine_id: locs.length === 1 ? locs[0].id : null,
+            perm_id: locs.length === 1 ? locs[0].permId : null,
             machine_type: locs.length === 1 ? locs[0].type : null,
             machine_count: locs.length,
             device: getDeviceType(),
@@ -178,9 +208,9 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       if (mobile) onMobileDataChanged(data); // 手機：重排卡片輪播（資料是空的就顯示空狀態）
     }
 
-    // ---- 內容組裝：完整詳情／精簡摘要共用同一份欄位邏輯 ----
-    function buildDetailContentHtml(loc, { compact = false } = {}) {
-      const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.city + loc.addr)}`;
+    // ---- 內容組裝：桌機側邊欄的機台詳情 ----
+    function buildDetailContentHtml(loc) {
+      const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery(loc))}`;
       const typeBadge = `<div class="type-badge ${machineTypeClass(loc.type)}">${MACHINE_TYPE_BADGE_ICON[loc.type] || ''} ${loc.type}</div>`;
       const endingBadge = getEndingBadge(loc.limited);
       // badge 群組跟著內容一起捲動；關閉鈕不在這裡，是 app.html 裡 .sidebar 底下的 #detailCloseBtn（捲動區外面，真正固定）
@@ -190,30 +220,22 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
           ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
         </div>
       `;
-      const basicRows = `
-        ${loc.venue ? `<div class="popup-addr">場地：${loc.venue}</div>` : ''}
-        ${loc.addr ? `<div class="popup-addr">地址：${loc.addr}</div>` : ''}
-        ${loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="map_detail_panel">${loc.character}</button></div>` : ''}
-        ${loc.edition ? `<div class="popup-addr">系列：${loc.edition}</div>` : ''}
-      `;
-
-      if (compact) {
-        return `
-          ${headerRow}
-          <div class="modal-header">${machineTitleHtml(loc, { source: 'map_detail_panel' })}</div>
-          ${loc.limited ? `<div class="popup-limited">期間限定：${loc.limited}</div>` : ''}
-          <div class="modal-info-section">${basicRows}</div>
-        `;
-      }
+      const basicRows = [
+        ['日期', loc.limited],
+        ['場地', loc.venue],
+        ['地址', loc.addr],
+        ['作品', loc.character ? `<button type="button" class="popup-character-link" data-character="${loc.character}" data-machine-id="${loc.id}" data-source="map_detail_panel">${loc.character}</button>` : ''],
+        ['系列', loc.edition],
+      ];
 
       const imgs = loc.image ? loc.image.split(',').map(s => driveUrlToImage(s.trim())).filter(Boolean) : [];
       let imgHtml = '';
       if (imgs.length === 1) {
-        imgHtml = `<div class="popup-img-wrap"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${loc.name}" /></div>`;
+        imgHtml = `<div class="popup-img-wrap" data-machine-id="${loc.id}"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${loc.name}" /></div>`;
       } else if (imgs.length > 1) {
         const cid = 'detail-carousel-' + loc.id;
         imgHtml = `
-          <div class="popup-img-wrap">
+          <div class="popup-img-wrap" data-machine-id="${loc.id}">
             <div class="carousel" id="${cid}" data-index="0" data-imgs='${JSON.stringify(imgs)}'>
               <div class="carousel-img-wrap">
                 <img src="${imgs[0]}" class="popup-img carousel-img" data-lightbox="${imgs[0]}" alt="${loc.name}" />
@@ -230,16 +252,11 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       return `
         ${headerRow}
         <div class="modal-header">${machineTitleHtml(loc, { source: 'map_detail_panel' })}</div>
-        ${loc.limited ? `<div class="popup-limited">期間限定：${loc.limited}</div>` : ''}
-        <div class="modal-info-section">
-          ${basicRows}
-          ${loc.perDraw ? `<div class="popup-addr">一抽張數：${loc.perDraw}</div>` : ''}
-          ${loc.hours ? `<div class="popup-addr">營業時間：${loc.hours}</div>` : ''}
-          ${loc.note ? `<div class="popup-addr">備註：${loc.note}</div>` : ''}
-        </div>
-        <div class="popup-actions">
-          <a href="${googleMapsUrl}" target="_blank" class="popup-gmaps-link" data-gmaps-track data-machine-id="${loc.id}" data-source="map_detail_panel"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 前往 Google Maps 查看 →</a>
-          <button class="popup-share-btn" onclick="shareLocation('${loc.permId}','${loc.id}','map_detail_panel')">分享 ${SHARE_BTN_ICON_SVG}</button>
+        ${infoListHtml([...basicRows, ['價格張數', formatPerDraw(loc.perDraw)], ['營業時間', loc.hours], ['備註', loc.note]])}
+        <div class="popup-actions info-actions">
+          <a href="${googleMapsUrl}" target="_blank" class="popup-gmaps-link" data-gmaps-track data-machine-id="${loc.id}" data-source="map_detail_panel">${GMAPS_PIN_SVG} 在 Google Maps 開啟</a>
+          <button class="popup-share-btn" onclick="shareLocation('${loc.permId}','${loc.id}','map_detail_panel')">${SHARE_BTN_ICON_SVG} 分享</button>
+          <a href="/places/${encodeURIComponent(loc.permId)}" class="info-link" data-place-link data-perm-id="${loc.permId}" data-machine-id="${loc.id}" data-source="map_detail_panel">查看完整頁面</a>
         </div>
         ${machineReportButtonsHtml(loc, 'map_detail_panel')}
         ${imgHtml}
@@ -277,7 +294,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
             <div class="popup-title" style="white-space:nowrap;">${venue}</div>
             <button class="popup-close-btn" style="position:static; flex-shrink:0;" onclick="map.closePopup()" aria-label="關閉">${CLOSE_BTN_ICON_SVG}</button>
           </div>
-          <div class="popup-addr" style="margin-top:8px;margin-bottom:12px;color:var(--fill-gray-64);">目前有 ${locs.length} 台機器</div>
+          <div class="popup-addr" style="margin-top:8px;margin-bottom:12px;color:var(--fill-gray-64);">目前有 ${worksCountText(locs)}</div>
           <div class="cluster-popup-list">${rowsHtml}</div>
         </div>
       `, { maxWidth: 420, autoPan: false, closeButton: false });
@@ -295,7 +312,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
             e.stopPropagation();
             const loc = locs.find(l => String(l.id) === btn.dataset.locId);
             if (!loc) return;
-            gtag('event', 'card_click', { machine_id: loc.id, machine_name: loc.name, machine_type: loc.type, source: 'map_cluster_popup', device: getDeviceType() });
+            gtag('event', 'card_click', { machine_id: loc.id, perm_id: loc.permId, machine_name: loc.name, machine_type: loc.type, source: 'map_cluster_popup', device: getDeviceType() });
             // popup 保持開著，側邊欄顯示完整詳情（只有桌機會綁 cluster popup）
             openDesktopSidebar(loc);
           });
@@ -307,7 +324,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
     export function openDesktopSidebar(loc) {
       const listEl = document.getElementById('locationList');
       listEl.classList.remove('card-grid'); // 詳情內容不是卡片清單，不能套用 grid 分欄
-      listEl.innerHTML = buildDetailContentHtml(loc, { compact: false });
+      listEl.innerHTML = buildDetailContentHtml(loc);
       document.querySelector('#mapView .sidebar')?.classList.add('detail-open'); // 顯示 #detailCloseBtn
       desktopDetailOpen = true;
       highlightMarker(loc);
@@ -326,7 +343,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       if (!marker) return;
 
       const targetZoom = map.getZoom() < FOCUS_MIN_ZOOM ? FOCUS_MIN_ZOOM + 1 : map.getZoom();
-      map.setView(marker.getLatLng(), targetZoom, { animate: true, duration: 0.4 });
+      map.setView(visibleCenter(marker.getLatLng(), targetZoom), targetZoom, { animate: true, duration: 0.4 });
 
       const locs = marker.__locs || [];
       if (locs.length > 1) {
@@ -437,6 +454,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
           if (!loc) return;
           gtag('event', 'card_click', {
             machine_id: loc.id,
+            perm_id: loc.permId,
             machine_name: loc.name,
             machine_type: loc.type,
             source: 'map_sidebar_list',

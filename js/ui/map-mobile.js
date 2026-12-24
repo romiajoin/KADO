@@ -14,7 +14,7 @@
 // =============================================
 
 import { map, getCurrentMapData, highlightMarker, isMobileMapLayout } from './map.js';
-import { getDeviceType, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, getEndingBadge, driveUrlToImage, SHARE_BTN_ICON_SVG, CLOSE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, machineReportButtonsHtml } from '../shared/utils.js';
+import { getDeviceType, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, getEndingBadge, driveUrlToImage, SHARE_BTN_ICON_SVG, CLOSE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, machineReportButtonsHtml, GMAPS_PIN_SVG, infoListHtml, formatPerDraw, mapsQuery, worksCountText } from '../shared/utils.js';
 import { machineTitleHtml } from '../core/event-match.js';
 
 const MAX_CARDS = 30;          // 全台視角時範圍內可能有幾百台：一次只放最近的 30 個地點，滑到快結束時再補下一批（看起來就是一直滑得下去）
@@ -231,8 +231,6 @@ export function resetMobileMapUi() {
   if (mode === 'venue') { mode = 'browse'; venueLocs = null; renderVenueBar(); }
 }
 
-export function isMobileSheetOpen() { return !!sheetLoc; }
-
 // ---------------------------------------------
 // 輪播
 // ---------------------------------------------
@@ -354,8 +352,8 @@ function cardHtml(loc, i) {
     title = venueTitle(group);
     const chars = [...new Set(group.map(l => l.character).filter(Boolean))];
     sub = chars.length ? chars.join('、') : (group[0].venue || group[0].addr || '');
-    badges = `${typeBadgesHtml(group)}${endingBadgeHtml(group)}<span class="mm-chip">${group.length} 台機台</span>${dist ? `<span class="mm-chip">${esc(dist)}</span>` : ''}`;
-    label = `${title}，目前有 ${group.length} 台機器，查看清單`;
+    badges = `${typeBadgesHtml(group)}${endingBadgeHtml(group)}<span class="mm-chip">${worksCountText(group)}</span>${dist ? `<span class="mm-chip">${esc(dist)}</span>` : ''}`;
+    label = `${title}，目前有 ${worksCountText(group)}，查看清單`;
   } else {
     const chip = inVenue ? `${i + 1} / ${cards.length}` : dist;
     title = inVenue ? (loc.character || loc.name) : loc.name;
@@ -407,7 +405,7 @@ function onCarouselClick(e) {
     enterVenue(group);
     return;
   }
-  gtag('event', 'card_click', { machine_id: loc.id, machine_name: loc.name, machine_type: loc.type, source: mode === 'venue' ? 'map_venue_carousel' : 'map_carousel', device: getDeviceType() });
+  gtag('event', 'card_click', { machine_id: loc.id, perm_id: loc.permId, machine_name: loc.name, machine_type: loc.type, source: mode === 'venue' ? 'map_venue_carousel' : 'map_carousel', device: getDeviceType() });
   if (idx !== activeIdx) setActive(idx, { pan: true });
   openSheet(loc);
 }
@@ -509,11 +507,11 @@ function venueTitle(locs) {
 
 // 跟桌機詳情的「前往 Google Maps 查看」同一個網址
 function mapsSearchUrl(loc) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((loc.city || '') + (loc.addr || ''))}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery(loc))}`;
 }
 
 function navUrl(loc) {
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((loc.city || '') + (loc.addr || ''))}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapsQuery(loc))}`;
 }
 
 const NAV_ICON_SVG = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="currentColor"><path d="M516-120 402-402 120-516v-56l720-268-268 720h-56Z"/></svg>';
@@ -534,7 +532,7 @@ function renderVenueBar() {
   bar.innerHTML = `
     <div class="mm-venue-text">
       <div class="mm-venue-name">${esc(venueTitle(venueLocs))}</div>
-      <div class="mm-venue-sub">目前有 ${venueLocs.length} 台機器${dist ? ` · 距離 ${esc(dist)}` : ''}</div>
+      <div class="mm-venue-sub">目前有 ${worksCountText(venueLocs)}${dist ? ` · 距離 ${esc(dist)}` : ''}</div>
     </div>
     ${SHOW_VENUE_NAV ? `<a class="mm-btn-primary mm-btn-sm" href="${navUrl(first)}" target="_blank" rel="noopener" data-gmaps-track data-machine-id="${esc(first.id)}" data-source="map_venue_bar">${NAV_ICON_SVG}導航</a>` : ''}
     <button type="button" class="mm-icon-btn" data-mm-action="exit-venue" aria-label="回到全部機台">${CLOSE_BTN_ICON_SVG}</button>`;
@@ -544,7 +542,6 @@ function renderVenueBar() {
 // ---------------------------------------------
 // 摘要 sheet
 // ---------------------------------------------
-const GMAPS_PIN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg>';
 
 // 展開區只放圖片：沒有圖片的機台就沒有這顆按鈕、也不能展開
 function sheetHasMore() {
@@ -564,11 +561,11 @@ function sheetHtml(loc) {
   const imgs = loc.image ? loc.image.split(',').map(s => driveUrlToImage(s.trim())).filter(Boolean) : [];
   let imgHtml = '';
   if (imgs.length === 1) {
-    imgHtml = `<div class="popup-img-wrap"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${esc(loc.name)}" loading="lazy" /></div>`;
+    imgHtml = `<div class="popup-img-wrap" data-machine-id="${esc(loc.id)}"><img src="${imgs[0]}" class="popup-img" data-lightbox="${imgs[0]}" alt="${esc(loc.name)}" loading="lazy" /></div>`;
   } else if (imgs.length > 1) {
     const cid = 'mm-carousel-' + loc.id;
     imgHtml = `
-      <div class="popup-img-wrap">
+      <div class="popup-img-wrap" data-machine-id="${esc(loc.id)}">
         <div class="carousel" id="${cid}" data-index="0" data-imgs='${esc(JSON.stringify(imgs))}'>
           <div class="carousel-img-wrap"><img src="${imgs[0]}" class="popup-img carousel-img" data-lightbox="${imgs[0]}" alt="${esc(loc.name)}" loading="lazy" /></div>
           <div class="carousel-controls">
@@ -580,18 +577,17 @@ function sheetHtml(loc) {
       </div>`;
   }
 
-  // 摘要裡的資訊：期間限定、場地、地址、作品、系列、一抽張數（樣式跟桌機詳情一致）
-  const infoHtml = [
-    loc.limited ? `<div class="popup-limited">期間限定：${esc(loc.limited)}</div>` : '',
-    loc.venue ? `<div class="popup-addr">場地：${esc(loc.venue)}</div>` : '',
-    loc.addr ? `<div class="popup-addr">地址：${esc(loc.city || '')}${esc(loc.addr)}</div>` : '',
-    loc.character ? `<div class="popup-addr">作品：<button type="button" class="popup-character-link" data-character="${esc(loc.character)}" data-machine-id="${esc(loc.id)}" data-source="map_mobile_sheet">${esc(loc.character)}</button></div>` : '',
-    loc.edition ? `<div class="popup-addr">系列：${esc(loc.edition)}</div>` : '',
-    loc.perDraw ? `<div class="popup-addr">一抽張數：${esc(loc.perDraw)}</div>` : '',
-    loc.hours ? `<div class="popup-addr">營業時間：${esc(loc.hours)}</div>` : '',
-    loc.note ? `<div class="popup-addr">備註：${esc(loc.note)}</div>` : '',
-  ].join('');
-
+  // 摘要裡的資訊（欄位跟桌機詳情一致）
+  const infoHtml = infoListHtml([
+    ['日期', esc(loc.limited)],
+    ['場地', esc(loc.venue)],
+    ['地址', esc(loc.addr && loc.city && !loc.addr.startsWith(loc.city) ? loc.city + loc.addr : loc.addr)], // 地址通常已包含縣市，不重複補
+    ['作品', loc.character ? `<button type="button" class="popup-character-link" data-character="${esc(loc.character)}" data-machine-id="${esc(loc.id)}" data-source="map_mobile_sheet">${esc(loc.character)}</button>` : ''],
+    ['系列', esc(loc.edition)],
+    ['價格張數', esc(formatPerDraw(loc.perDraw))],
+    ['營業時間', esc(loc.hours)],
+    ['備註', esc(loc.note)],
+  ]);
 
   return `
     <div class="mm-sheet-summary" id="mmSheetSummary">
@@ -603,10 +599,11 @@ function sheetHtml(loc) {
         </div>
       </div>
       <div class="mm-sheet-title">${machineTitleHtml(loc, { source: 'map_mobile_sheet' })}</div>
-      ${infoHtml ? `<div class="modal-info-section mm-sheet-info">${infoHtml}</div>` : ''}
-      <div class="popup-actions mm-sheet-actions">
-        <a href="${mapsSearchUrl(loc)}" target="_blank" rel="noopener" class="popup-gmaps-link" data-gmaps-track data-machine-id="${esc(loc.id)}" data-source="map_mobile_sheet">${GMAPS_PIN_SVG} 前往 Google Maps 查看 →</a>
-        <button type="button" class="popup-share-btn" onclick="shareLocation('${esc(loc.permId)}','${esc(loc.id)}','map_mobile_sheet')">分享 ${SHARE_BTN_ICON_SVG}</button>
+      ${infoHtml ? `<div class="mm-sheet-info">${infoHtml}</div>` : ''}
+      <div class="popup-actions info-actions">
+        <a href="${mapsSearchUrl(loc)}" target="_blank" rel="noopener" class="popup-gmaps-link" data-gmaps-track data-machine-id="${esc(loc.id)}" data-source="map_mobile_sheet">${GMAPS_PIN_SVG} 在 Google Maps 開啟</a>
+        <button type="button" class="popup-share-btn" onclick="shareLocation('${esc(loc.permId)}','${esc(loc.id)}','map_mobile_sheet')">${SHARE_BTN_ICON_SVG} 分享</button>
+        <a href="/places/${encodeURIComponent(loc.permId)}" class="info-link" data-place-link data-perm-id="${loc.permId}" data-machine-id="${loc.id}" data-source="map_mobile_sheet">查看完整頁面</a>
       </div>
       ${machineReportButtonsHtml(loc, 'map_mobile_sheet')}
       ${imgHtml ? `<button type="button" class="mm-more-toggle" data-mm-action="expand" aria-expanded="false">${toggleHtml(loc, false)}</button>` : ''}
@@ -765,7 +762,7 @@ function stepSheet(dir, method) {
     // 下一張是「同地點多台」的卡：換成那個地點的輪播，詳情停在它的第一台
     enterVenue(nextGroup, { activeLoc: nextGroup[0] });
     openSheet(nextGroup[0]);
-    gtag('event', 'map_sheet_step', { direction: dir > 0 ? 'next' : 'prev', method, device: getDeviceType() });
+    gtag('event', 'map_sheet_step', { machine_id: nextGroup[0].id, perm_id: nextGroup[0].permId, direction: dir > 0 ? 'next' : 'prev', method, device: getDeviceType() });
     return;
   }
   setActive(next, { pan: false });
@@ -777,7 +774,7 @@ function stepSheet(dir, method) {
   renderSheetDots();
   applySheetHeight();
   requestAnimationFrame(() => panLocIntoView(sheetLoc));
-  gtag('event', 'map_sheet_step', { direction: dir > 0 ? 'next' : 'prev', method, device: getDeviceType() });
+  gtag('event', 'map_sheet_step', { machine_id: sheetLoc.id, perm_id: sheetLoc.permId, direction: dir > 0 ? 'next' : 'prev', method, device: getDeviceType() });
 }
 
 // 拉桿／摘要區的手勢：上下拉＝展開／收合（往下拉到底＝收回卡片），左右滑＝上一台／下一台

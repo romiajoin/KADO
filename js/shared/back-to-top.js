@@ -1,8 +1,9 @@
 // =============================================
-// back-to-top.js — 「回到頂端」浮動按鈕（首頁列表＋活動頁共用）
-// 這兩頁的捲動都發生在內層容器（#gridView、活動頁的月曆／拼貼／列表），不是 window，
+// back-to-top.js — 「回到頂端」浮動按鈕（全站共用）
+// 首頁列表和活動頁的捲動都發生在內層容器（#gridView、活動頁的月曆／拼貼／列表），不是 window，
 // 所以不能用 window.scrollY：改成對每個「目前看得到」的捲動容器檢查 scrollTop，
 // 任何一個捲過門檻就顯示按鈕，點下去把它們全部平滑捲回最上面。
+// 獨立頁面（活動頁、作品頁、縣市頁、地點頁、404，body.event-page）是整頁捲動，容器就是 document.scrollingElement。
 // 地圖模式（body.map-view）沒有這種長列表，按鈕一律隱藏。
 // =============================================
 
@@ -11,7 +12,8 @@ import { getDeviceType } from './utils.js';
 const SHOW_AFTER_PX = 400; // 捲超過這個距離才出現，短列表或剛進頁面不打擾
 const TARGET_SELECTORS = ['#gridView', '#eventsDayGrid', '#eventsCollageGrid', '#eventsCollageListWrap', '.events-page-body'];
 
-const targets = TARGET_SELECTORS.flatMap((sel) => Array.from(document.querySelectorAll(sel)));
+const pageScroller = document.body.classList.contains('event-page') ? document.scrollingElement : null;
+const targets = pageScroller ? [pageScroller] : TARGET_SELECTORS.flatMap((sel) => Array.from(document.querySelectorAll(sel)));
 
 if (targets.length) {
   const btn = document.createElement('button');
@@ -22,7 +24,7 @@ if (targets.length) {
   document.body.appendChild(btn);
 
   // 容器被 hidden／display:none（切換檢視模式）時 offsetParent 為 null，視為不在畫面上
-  const scrolledTargets = () => targets.filter((el) => el.offsetParent !== null && el.scrollTop > SHOW_AFTER_PX);
+  const scrolledTargets = () => targets.filter((el) => (el === pageScroller || el.offsetParent !== null) && el.scrollTop > SHOW_AFTER_PX);
 
   // 還沒有任何捲動發生前，所有容器的 scrollTop 都是 0，按鈕一定是隱藏的，不必讀 offsetParent／scrollTop。
   // 初始化期間 class／hidden／style 一直在變，MutationObserver 每次都呼叫 update() 會強制同步重排
@@ -37,7 +39,8 @@ if (targets.length) {
 
   // scroll 事件不會冒泡，用 capture 在 document 一次接住所有內層容器的捲動
   document.addEventListener('scroll', (e) => {
-    if (targets.includes(e.target)) { hasScrolled = true; update(); }
+    if (targets.includes(e.target) || (pageScroller && e.target === document)) { // 整頁捲動的事件目標是 document
+      hasScrolled = true; update(); }
   }, { capture: true, passive: true });
 
   // 切換檢視（列表／地圖／月曆／拼貼）時，容器的 hidden／class 會變，重新判斷一次

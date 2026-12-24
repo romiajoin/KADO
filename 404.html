@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- 全站 404 頁，Vercel 找不到檔案時會自動使用。刻意做成靜態檔：機器人亂掃網址時不會用掉 Function 次數。
+     活動頁找不到活動時（api/event.js）也讀這份，只換標題。頁首、導覽、關於視窗跟 events-app.html 相同，那邊改了這裡要一起改 -->
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <title>找不到這個頁面｜KADO！</title>
+  <meta name="robots" content="noindex">
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-NGGBNKBJB9', { content_group: 'not_found_page' });
+    // js_error：只記自己網域的程式（略過瀏覽器外掛與第三方），同一則不重複，每頁最多 3 筆。四份 GA 片段要一起改
+    (function () {
+      var seen = [];
+      function report(message, file) {
+        message = String(message).slice(0, 100);
+        if (seen.length >= 3 || seen.indexOf(message + file) >= 0) return;
+        seen.push(message + file);
+        gtag('event', 'js_error', { error_message: message, error_file: file.slice(0, 100) });
+      }
+      function own(url) { return String(url || '').indexOf(location.origin + '/') === 0; }
+      function short(url) { return url.slice(location.origin.length).split('?')[0]; }
+      addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'SCRIPT') { if (own(e.target.src)) report('script load failed', short(e.target.src)); return; }
+        if (e.message && own(e.filename)) report(e.message, short(e.filename) + ':' + e.lineno);
+      }, true);
+      addEventListener('unhandledrejection', function (e) {
+        var stack = String((e.reason && e.reason.stack) || '');
+        if (stack.indexOf(location.origin + '/') >= 0) report((e.reason && e.reason.message) || e.reason, 'promise');
+      });
+    })();
+    (function () {
+      if (location.hostname !== 'kadotw.app') return; // 本機與預覽網址不送 GA；換網域時這裡要一起改
+      var loaded = false;
+      var evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+      function load() {
+        if (loaded) return;
+        loaded = true;
+        evs.forEach(function (e) { removeEventListener(e, load, true); });
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-NGGBNKBJB9';
+        document.head.appendChild(s);
+      }
+      evs.forEach(function (e) { addEventListener(e, load, { capture: true, passive: true, once: true }); });
+      addEventListener('load', function () { window.requestIdleCallback ? requestIdleCallback(load, { timeout: 1000 }) : setTimeout(load, 200); });
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/event-page.css">
+</head>
+<body class="event-page no-banner" data-page="not_found_page" data-missing-type="page">
+  
+  <header>
+    <a class="logo" href="/" aria-label="回到 KADO 首頁">
+      <picture><source media="(min-width: 992px)" srcset="/images/logo-stacked.svg"><img class="logo-icon" src="/images/logo.svg" width="216" height="64" alt=""></picture>
+    </a>
+    <form class="search-box search-box-mobile ev-search" action="/events" method="get" role="search">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
+      <input type="text" name="q" placeholder="搜尋 活動、作品、縣市、場地..." aria-label="搜尋活動、作品、縣市、場地" autocomplete="off" enterkeyhint="search">
+    </form>
+    <div class="header-right" data-nosnippet><div class="header-info" id="lastUpdated"></div><a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="report-link" target="_blank" rel="noopener"><svg class="rail-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M349-250h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z"/></svg><span>回報表單</span></a><a href="#" class="changelog-link" id="changelogLinkDesktop"><svg class="rail-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/></svg><span>關於 KADO</span></a></div>
+  </header>
+  <nav class="app-nav" aria-label="主要頁面">
+    <a href="/" class="app-nav-item" id="gachaMapLink">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path class="ic-o" d="m610-409 29-105q2-9-1-18t-11-14l-90-62q-6-5-13.34-2.12T514-599l-29 105q-2 9 1 18t11 14l90 62q6 5 13.34 2.12T610-409ZM195-160l-66-27q-32.17-14.03-43.58-48.01Q74-269 92-302l103-245v387Zm142 58q-33.83 0-57.91-24Q255-150 255-184v-313l137 368q3 8 6.5 14t9.5 13h-71Zm183-25q-23 8-45.93-2.2Q451.14-139.41 443-162L251-684q-8-23 2.44-45.88Q263.88-752.75 287-761l319-115q23-8 46.5 2t31.5 33l193 521q8 23-2.2 45.87Q864.59-251.25 842-243L520-127Zm-20-57 318-116-191-519-318 115 191 520Zm64-318Z"/><path class="ic-f" d="m610-409 29-105q2-9-1-18t-11-14l-90-62q-6-5-13.5-2t-9.5 11l-29 105q-2 9 1 18t11 14l90 62q6 5 13.5 2t9.5-11ZM195-160l-66-27q-32-14-43.5-48t6.5-67l103-245v387Zm142 58q-34 0-58-24t-24-58v-313l137 368q3 8 6.5 14t9.5 13h-71Zm183-25q-23 8-46-2t-31-33L251-684q-8-23 2.5-46t33.5-31l319-115q23-8 46.5 2t31.5 33l193 521q8 23-2 46t-33 31L520-127Z"/></svg>
+      <span>機台</span>
+    </a>
+    <a href="/events" class="app-nav-item">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path class="ic-o" d="m480-399 66 52q9 7 18 .5t6-17.5l-26-82 66-55q8-7 5-17t-14-10h-79l-28-81q-4-10-14-10t-14 10l-28 81h-79q-11 0-14 10t5 17l66 55-26 82q-3 11 6 17.5t18-.5l66-52ZM140-160q-25 0-42.5-17.5T80-220v-132q0-10 5.5-17.5T100-380q31-11 48.5-39.5T166-480q0-31-17.5-60T100-580q-9-3-14.5-10.5T80-608v-132q0-25 17.5-42.5T140-800h680q25 0 42.5 17.5T880-740v132q0 10-5.5 17.5T860-580q-31 11-48.5 40T794-480q0 32 17.5 60.5T860-380q9 3 14.5 10.5T880-352v132q0 25-17.5 42.5T820-160H140Zm0-60h680v-109q-38-26-62-65t-24-86q0-47 24-86t62-65v-109H140v109q39 26 62.5 65t23.5 86q0 47-23.5 86T140-329v109Zm340-260Z"/><path class="ic-f" d="m480-399 66 52q9 7 18 .5t6-17.5l-26-82 66-55q8-7 5-17t-14-10h-79l-28-81q-4-10-14-10t-14 10l-28 81h-79q-11 0-14 10t5 17l66 55-26 82q-3 11 6 17.5t18-.5l66-52ZM140-160q-25 0-42.5-17.5T80-220v-132q0-10 5.5-17.5T100-380q31-11 48.5-39.5T166-480q0-31-17.5-60T100-580q-9-3-14.5-10.5T80-608v-132q0-25 17.5-42.5T140-800h680q25 0 42.5 17.5T880-740v132q0 10-5.5 17.5T860-580q-31 11-48.5 40T794-480q0 32 17.5 60.5T860-380q9 3 14.5 10.5T880-352v132q0 25-17.5 42.5T820-160H140Z"/></svg>
+      <span>活動</span>
+    </a>
+    <a href="https://docs.google.com/forms/d/e/1FAIpQLSefuFSIqJ3qbJ245-snAD5MR6xHYHhkzzGGtpNXBvUVyZoZWQ/viewform?usp=dialog" class="app-nav-item app-nav-extra report-link" target="_blank" rel="noopener">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M349-250h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-170h262q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H349q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h336q12.44 0 23.72 5T599-862l183 183q8 8 13 19.28 5 11.28 5 23.72v496q0 24-18 42t-42 18H220Zm331-584v-156H220v680h520v-494H581q-12.75 0-21.37-8.63Q551-651.25 551-664ZM220-820v186-186 680-680Z"/></svg>
+      <span>回報表單</span>
+    </a>
+    <a href="#" class="app-nav-item app-nav-extra changelog-link" id="changelogLinkMobile">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor"><path class="ic-o" d="M504.5-288.63q8.5-8.62 8.5-21.37v-180q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v180q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm-1-314.57q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/></svg>
+      <span>關於 KADO</span>
+    </a>
+  </nav>
+  <div class="ev-toolbar"><form class="search-box search-box-desktop ev-search" action="/events" method="get" role="search">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
+      <input type="text" name="q" placeholder="搜尋 活動、作品、縣市、場地..." aria-label="搜尋活動、作品、縣市、場地" autocomplete="off" enterkeyhint="search">
+    </form></div>
+  <main class="ev-main ev-message">
+    <div class="nf-code" role="img" aria-label="404"><svg viewBox="0 0 66 92" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M39 9 10 61h46M44 40v43"/></svg><img src="/images/loading-pin.svg" alt=""><svg viewBox="0 0 66 92" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M39 9 10 61h46M44 40v43"/></svg></div>
+    <h1>這台機台好像搬走了</h1>
+    <p>機台資訊可能已經下架，或網址有誤。</p>
+    <div class="nf-links"><a href="/">看機台</a><a href="/events">看活動</a></div>
+    <!-- 先放灰色佔位，由 js/pages/not-found.js 換成活動；載入失敗或沒有 JS 就不顯示 -->
+    <section class="ev-related" id="nfEvents"><h2>最近的動漫活動</h2><ul><li aria-hidden="true"><span class="ev-related-media sk"></span><span class="sk nf-sk-line"></span><span class="sk nf-sk-line"></span></li><li aria-hidden="true"><span class="ev-related-media sk"></span><span class="sk nf-sk-line"></span><span class="sk nf-sk-line"></span></li><li aria-hidden="true"><span class="ev-related-media sk"></span><span class="sk nf-sk-line"></span><span class="sk nf-sk-line"></span></li><li aria-hidden="true"><span class="ev-related-media sk"></span><span class="sk nf-sk-line"></span><span class="sk nf-sk-line"></span></li></ul></section>
+    <noscript><style>#nfEvents{display:none}</style></noscript>
+  </main>
+  <div class="changelog-overlay" id="changelogOverlay" onclick="closeChangelog(event)">
+    <div class="changelog-panel" onclick="event.stopPropagation()">
+      <div class="changelog-header">
+        <div class="changelog-header-text">
+          <span class="changelog-title">關於 KADO</span>
+          <span class="changelog-author">made with ♥ by @kadonogill</span>
+        </div>
+        <button class="changelog-close" id="changelogClose" aria-label="關閉"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-429 316-265q-11 11-25 10.5T266-266q-11-11-11-25.5t11-25.5l163-163-164-164q-11-11-10.5-25.5T266-695q11-11 25.5-11t25.5 11l163 164 164-164q11-11 25.5-11t25.5 11q11 11 11 25.5T695-644L531-480l164 164q11 11 11 25t-11 25q-11 11-25.5 11T644-266L480-429Z"/></svg></button>
+      </div>
+      <div class="changelog-body">
+        <div class="about-section">
+          <p class="about-intro">台灣各地的抽卡機、相卡機、快閃店、展覽、聯名餐廳 / CAFÉ 、特典活動ヽ(=^･ω･^=)丿持續更新中！</p>
+          <p class="about-desc">若有機台、活動需要更新或上架宣傳，歡迎聯繫 <a href="mailto:gillsponge@gmail.com" data-about-link="email">gillsponge@gmail.com</a> 或也可在 <a href="https://www.threads.com/@kadonogill" target="_blank" rel="noopener" data-about-link="threads">Threads @kadonogill</a> 找到我</p>
+        </div>
+        <div class="changelog-section-title">更新日誌</div>
+        <div id="changelogBody">
+          <div class="empty-state">⏳ 載入中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script type="module" src="/js/pages/not-found.js"></script>
+  <script type="module" src="/js/pages/events/events-header.js"></script>
+  <script type="module" src="/js/shared/changelog.js"></script>
+  <script type="module" src="/js/shared/back-to-top.js"></script>
+  <script type="module" src="/js/shared/page-links.js"></script>
+  <script type="module" src="/js/shared/logo-hover.js"></script>
+</body>
+</html>

@@ -309,6 +309,8 @@
 回報按鈕多帶 `data-character`／`data-edition`，`submitMachineReport` 的 payload 一併送出；Worker `handleReport` 解析並限制長度，Discord embed 在有值時多顯示「作品」「系列」欄位。同樣需要重新 `wrangler deploy` 才會生效。
 
 ### GA4 自訂事件追蹤
+> 帶 `machine_id` 的事件自 2026/12/24 起多帶 `perm_id`，表內不逐一列出，見下方「伺服器輸出的頁面與 404」的全站規則。
+
 | 事件名稱 | 觸發時機 | 參數 |
 |---|---|---|
 | `search_box_focus` | 點擊搜尋框 | `source`（desktop_toolbar/mobile_toolbar）, `device` |
@@ -329,7 +331,7 @@
 | `map_carousel_swipe`（v42） | 手機地圖底部輪播左右滑換卡 | `mode`（`browse`／`venue`）, `device` |
 | `map_venue_open`（v42） | 點同座標多台的卡片，進入地點輪播 | `machine_count`, `source`, `device` |
 | `map_venue_close`（v42） | 離開地點輪播（✕ 或其他方式） | `method`, `device` |
-| `map_sheet_step`（v42） | 摘要 sheet 切到上一台／下一台 | `direction`（`prev`／`next`）, `method`（`swipe`／`button`）, `device` |
+| `map_sheet_step`（v42） | 摘要 sheet 切到上一台／下一台 | `machine_id`, `perm_id`（切過去的那台，2026/12/24 起）, `direction`（`prev`／`next`）, `method`（`swipe`／`button`）, `device` |
 | `map_locate`（v42） | 手機地圖定位結果 | `result`（`granted`／`denied`／`unavailable`／`timeout`）, `trigger`（`button`／`auto`／`prompt`）, `device` |
 | `map_locate_prompt`（v42） | 定位詢問小卡 | `action`（`shown`／`accept`／`skip`）, `device` |
 | `detail_panel_close`（v23） | 使用者主動關閉詳情面板/sheet（篩選/搜尋改變觸發的重置不算） | `method`（`x_button`/`empty_map_tap`/`popup_native_close`）, `device` |
@@ -356,7 +358,7 @@
 | `sort_panel_open`（v30.3） | 打開排序 dropdown（桌機）或 bottom sheet（手機） | `device` |
 | `sort_panel_close`（v30.3） | 使用者主動關閉排序面板/sheet（選了排序選項導致的自動收合不算，見 `CLAUDE.md`） | `method`（toggle_button/outside_click/switch_panel/x_button/backdrop_click）, `device` |
 | `search_clear`（v30.3） | 點擊搜尋框的清除（X）按鈕 | `source`（desktop_toolbar/mobile_toolbar）, `device` |
-| `grid_modal_close`（v30.3） | 關閉列表模式的機台詳情彈窗 | `method`（x_button/backdrop_click）, `device` |
+| `grid_modal_close`（v30.3，⚠️ 彈窗改成地點頁後不再送出） | 關閉列表模式的機台詳情彈窗 | `method`（x_button/backdrop_click）, `device` |
 | `search_url_restored`（v30.8） | 帶著搜尋/篩選參數（`?q=`/`?type=`/`?city=`/`?ip=`）的網址被打開、狀態被還原的那一刻 | `has_keyword`, `has_filter`, `view`（map/grid）, `device` |
 | `character_tag_click`（v33.4） | 點擊詳情彈窗/面板的「作品」標籤，快速篩出同作品所有機台 | `character`, `machine_id`, `source`（grid_modal/map_detail_panel）, `device` |
 | `cross_page_nav_click`（埋碼補漏） | 首頁點 FAB 前往活動情報頁（活動頁 → 首頁的 FAB／logo 也用同一事件，見活動專屬表）；用 `transport_type: 'beacon'` 避免換頁時事件被中斷 | `from_page`（home/events）, `to_page`（events/home）, `source`（fab/logo）, `device` |
@@ -364,6 +366,36 @@
 | `search_no_result`（埋碼補漏） | 關鍵字（≥2 字）搜尋不到任何機台，debounce 800ms；補上 `filter_result` 在沒套篩選時刻意跳過所造成的缺口 | `search_term`, `has_filter`, `device` |
 
 詳細觸發規則與防誤觸機制見 `CLAUDE.md`。
+
+### GA4 事件（伺服器輸出的頁面與 404，2026/12/24 埋碼盤點）
+適用 `/events/<ID>`（`event_page`）、`/events/ip|city/<名稱>`（`topic_page`）、`/places/<店名>`（`place_page`）、`/places/ip/<作品>`（`work_page`）、404（`not_found_page`）、503（`error_page`）。括號內是頁面代號，寫在 `<body data-page>`，也是 `source`／`from_page` 的值。共用事件在 `js/shared/page-links.js`，其餘在各頁自己的 js。
+
+| 事件名稱 | 觸發時機 | 參數 |
+|---|---|---|
+| `content_link_click`（新增） | 點站內內容連結；各頁已有專屬事件的連結不重複送 | `section`（event_card/topic_tags/nearby_places/intro_city/view_all/not_found_links）, `link_path`, `source`, `device` |
+| `cross_page_nav_click` | 點主導覽「機台／活動」或 logo（沿用既有事件） | `from_page`（頁面代號）, `to_page`（home/events）, `source`（fab/logo）, `device` |
+| `page_not_found`（新增） | 404 頁載入 | `missing_type`（page/event/events_ip/events_city/place/work）, `missing_path`, `device` |
+| `data_load_error`（新增） | 使用者看到「資料載入失敗」：首頁、活動總覽初次載入失敗，或伺服器抓不到試算表的 503 頁 | `source`（home_page/events_page/error_page）, `error_message`（只有首頁）, `device` |
+| `event_note_link_click`／`character_tag_click` | 活動頁點「更多資訊：查看」／作品名稱 | `event_id`, `perm_id`（只有前者，點的地點）／`character`, `source`, `device` |
+| `modal_work_switch`／`modal_works_nav_click` | 地點頁切換機台／左右箭頭（沿用原彈窗的名稱） | `machine_id`, `perm_id`, `direction`（後者）, `source`, `device` |
+| `place_link_click` | 地圖詳情點「查看完整頁面」 | `machine_id`, `perm_id`, `source`, `device` |
+| `topic_show_all`／`topic_machines_click` | 作品／縣市頁「顯示其他」展開收合／連到機台的卡片 | `count`, `expanded`（前者）, `source`, `device` |
+| `work_place_click`／`work_city_jump`／`work_view_click`／`work_events_click` | 機台作品頁點地點卡片／縣市錨點／「在地圖上查看」「篩選與排序」／活動卡片 | `place`／`city`／`view`／無, `source`, `device` |
+| `machine_report_error`（新增） | 機台回報沒送到 Worker（斷網或伺服器錯誤）；使用者畫面仍顯示已回報 | `machine_id`, `perm_id`, `report_type`, `source`, `error_message`, `device` |
+| `data_load_retry`（新增） | 載入失敗後按「重新載入」 | `source`（home_page/events_page）, `device` |
+| `js_error`（新增，全站） | 自己網域的程式出錯或 js 檔載入失敗；同一則不重複、每頁最多 3 筆 | `error_message`, `error_file`（路徑:行號，或 promise） |
+| `basemap_fallback`（新增） | 首頁地圖的 CARTO 圖磚全部失敗、退回 OSM。突然變多時檢查 CARTO 額度與金鑰白名單 | `from`（carto）, `device` |
+
+**全站規則（2026/12/24）**
+- **`content_group`（頁面類型）**：寫在每頁的 `gtag('config')`，該頁所有事件都會帶，值就是頁面代號；首頁是 `home_page`、活動總覽是 `events_page`。GA4 內建維度「內容群組」，不用註冊。
+- **程式自動切換不算使用者操作**：初始化或網址參數還原時，`setView()`／`setCollageLayout()` 要傳 `{ auto: true }`，不送 `view_toggle`／`events_view_switch`／`events_collage_layout_switch`。這天以前的數字包含用連結打開的次數。
+- **`entry`（怎麼進來的）**：`share`（帶 `utm_source=share`）／`internal`（站內點過來、上一頁、重新整理）／`other`。帶在 `share_link_*`、`search_url_restored`、`events_share_link_*`、`events_search_url_restored`；`events_day_more_open` 另有 `click`（點日期）。**看分享成效只算 `entry = share`**，這天以前的數字混有站內點擊。值在 `utils.js` 的 `VISIT_ENTRY`。活動彈窗的 `source: share_link` 只代表「由網址打開」，不等於分享。
+- **關閉方式修正**：當日活動面板按 ✕ 送 `x_button`（原本是 `other`）；點作品標籤關掉活動彈窗送 `character_tag`（原本是 `x_button`）。
+- **`perm_id`**：帶單一機台 `machine_id` 的事件都多帶永久ID。`machine_id` 是 A 欄流水號、會重新編號，跨時間比較請用 `perm_id`。作品頁的 `gmaps_click` 只有 `place`（一張卡可能有多台）。`share_link_legacy_fallback`／`share_link_target_missing` 找不到確定的機台，也不帶 `perm_id`。
+- **活動地點不再放進 `machine_id`**：活動的 `gmaps_click`／`events_city_tab_switch` 改送 `event_id`＋`perm_id`（地點永久ID）。這天以前的 `machine_id` 混有活動編號。
+- **分享來源**：分享網址帶 `utm_source=share`、`utm_medium`（place_page/event_page/events_modal/map/list/events_old_link）。`api/share.js`／`api/event-share.js` 導頁時加上，`api/place.js`／`api/event.js` 轉址用 `keepUtm()` 保留；canonical 與 og:url 不帶。
+- **gtag 載入**：第一次互動，或 load 後瀏覽器閒置時（最多再等 1 秒）；原本是 3 秒，太早換頁會整批遺失。只在 `kadotw.app` 載入，本機與預覽網址不送；換網域要改 `app.html`、`events-app.html`、`404.html`、`api/_lib/page.js` 四處。
+- **待辦（GA4 後台）**：①資料串流 → 加強型評估 → 網頁瀏覽 → 進階設定，關閉「根據瀏覽器記錄事件的網頁變更」：搜尋會 `replaceState` 改網址，實測每次搜尋多送一筆 `page_view`；②註冊自訂維度 `perm_id`／`section`／`link_path`／`missing_type`／`missing_path`／`error_message`／`error_file`／`entry`／`from`；③Notion「GA4 事件追蹤表」登記新事件。
 
 ### 分享單一地點（v30.4 起改用永久ID）
 - URL 格式：`kadotw.app/api/share?id=<permId>`（v20 改為經過 serverless function，見下方「分享連結 OG Meta」；**v30.4 起 `<id>` 是永久ID，不是 A 欄流水號**，原因與機制見 `CLAUDE.md`「分享連結永久ID機制」）；v24 起在地圖模式分享時額外帶上 `&view=map`
@@ -784,7 +816,7 @@ GA4 新增 `events_quick_filter_toggle`，見下方「GA4 事件（活動行事�
 | `events_week_expand`（新增） | 點某週橫幅清單的「全部顯示／部分顯示」切換按鈕 | `week_key`, `action`(expand/collapse), `device` |
 | `events_day_more_open` / `events_day_more_close` | 打開/關閉「當日活動」清單 drawer | `date_key`, `count`(open)／`method`(close), `device` |
 | `events_detail_open` / `events_detail_close` | 打開/關閉活動詳情 Modal | `event_id`, `location_count`(open)／`method`(close), `source`, `device` |
-| `events_city_tab_switch` | 詳情 Modal 內切換城市頁籤 | `machine_id`, `source`, `device` |
+| `events_city_tab_switch` | 詳情 Modal／活動頁切換地點頁籤 | `event_id`, `perm_id`, `source`, `device` |
 | `events_carousel_nav` | 詳情 Modal 輪播圖切換 | `direction`, `device` |
 | `events_lightbox_open`（v33.1 新增） | 詳情 Modal 內點圖放大 | `event_id`, `device` |
 | `related_machines_nav_click`（v33.3 新增） | 詳情 Modal「相關機台」卡片列左右箭頭按鈕 | `direction`(prev/next), `event_id`, `source`, `device` |
@@ -806,7 +838,7 @@ GA4 新增 `events_quick_filter_toggle`，見下方「GA4 事件（活動行事�
 | `cross_page_nav_click`（埋碼補漏） | 活動頁點 FAB／左上角 logo 回首頁 | `from_page`(events), `to_page`(home), `source`(fab/logo), `device` |
 | `report_click`（埋碼補漏） | 活動頁回報表單連結（桌機／手機各一；活動頁不載入 `main.js`，所以由 `events.js` 自己綁） | `source`(events_page), `device` |
 | `events_sort_change`／`events_sort_geo_permission_result`（埋碼補漏） | 活動頁排序套用／定位授權結果，原本跟首頁共用 `sort_change`／`geo_permission_result` 而分不出頁面，改成套 `gaPrefix`（`sort-widget.js`，首頁 `gaPrefix='sort'` 事件名不變） | 同首頁 `sort_change`／`geo_permission_result` |
-| `gmaps_click` | 詳情 Modal 內點「在 Google Maps 查看」 | `machine_id`, `source`, `device` |
+| `gmaps_click` | 詳情 Modal／活動頁點 Google Maps | `event_id`, `perm_id`, `source`, `device` |
 
 **待辦（埋碼補漏批次）**：`cross_page_nav_click`／`share_result`／`events_share_result`／`search_no_result`／`events_search_no_result`／`events_filter_result`／`event_note_link_click`／`events_sort_change`／`events_sort_geo_permission_result` 尚未登記進 GA4 後台與「GA4 事件追蹤表」Notion 資料庫；新參數 `from_page`／`to_page`／`result`／`has_filter`／`ongoing_only`／`has_related_machine`／`category`／`city` 需要到「自訂定義」註冊（`source`／`event_id`／`machine_id`／`search_term`／`result_count`／`ip`／`device` 是既有維度）。⚠️ 活動頁的排序事件改名後，GA 裡活動頁的 `sort_change`／`geo_permission_result` 歷史資料會停在舊名稱，之後看活動頁排序要看 `events_sort_change`。
 

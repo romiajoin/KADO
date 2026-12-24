@@ -12,6 +12,8 @@
 // 任何一步失敗（外掛載不到、沒有 WebGL、WebGL context 遺失）都會退回 OSM 點陣圖磚。
 // =============================================
 
+import { getDeviceType } from '../shared/utils.js';
+
 // 到 https://carto.com/basemaps/apikey 申請（免費、免 CARTO 帳號）。
 // 這種 key 本來就會出現在前端程式碼裡，不是機密；留空時 carto 模式會自動退回 OSM。
 const CARTO_KEY = 'cb1_5dg8_1_c5821778aa67d0794c2b1576';
@@ -128,6 +130,8 @@ function addCarto(map, style = 'light') {
     map.removeControl(ctrl);
     if (pane) pane.style.filter = '';
     addOsm(map);
+    // GA: basemap_fallback（突然變多就去檢查 CARTO 的額度與金鑰白名單；使用者自己斷網也會有零星幾筆）
+    gtag('event', 'basemap_fallback', { from: 'carto', device: getDeviceType() });
   });
   return base;
 }

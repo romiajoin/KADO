@@ -26,6 +26,16 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **活動頁同縣市多場地標籤**：`events.js` 新增 `locationLabels(group)`／`uniqueLocationLabels(group)`。多地點活動標籤原本一律用縣市，同縣市有 2 個以上場地（例如 animate 信義店＋台北店）會出現重複的「台北」；改成這些列用場地欄（E 欄）當標籤，並去掉同縣市場地開頭共同的詞（「animate 台北店」「animate 信義店」→「台北店」「信義店」，至少保留最後一個詞）；場地欄空白就退回縣市。分隔符號：全是縣市用「・」，有任何標籤是場地名用「、」。套用在 `collageCardHtml()`、`locCardTopHtml()`、`cityTabsHtml()`；詳情頁「場地：」仍顯示完整 E 欄。
 - **刻意沒做／待辦**：`docs/changelog.json` 已在 2026/11/09 補上 v36、v37（v36.1 沒有使用者看得到的功能，刻意不顯示；`changelog.js` 開頭註解要求每次上版補一筆）；`og.png` 等分享圖是否還有舊 logo 沒檢查；新 logo 是否要做成社群分享預覽圖也還沒處理。
 
+**GA4 埋碼盤點（2026/12/24，未編版號、未 commit）**：事件表與全站規則見 `spec.md`「GA4 事件（伺服器輸出的頁面與 404）」。
+- **新檔 `js/shared/page-links.js`**：伺服器輸出的頁面與 404／503 共用，用事件委派送主導覽、logo、站內連結、`page_not_found`。新增 `shell()` 頁面要傳 `page` 代號；連結已有專屬事件就不要加進 `SECTIONS`，會重複計算。
+- **新增帶機台的事件**要同時送 `machine_id` 與 `perm_id`；`main.js` 只有流水號時用 `permIdOf()`。活動地點的 id 不可放進 `machine_id`。
+- **分享網址**一律過 `withShareUtm()`（`utils.js`）；伺服器轉址要用 `keepUtm()`（`api/_lib/page.js`），否則來源標記會掉。
+- **`setView()`／`setCollageLayout()`** 由程式呼叫時傳 `{ auto: true }`，才不會被算成使用者切換；新頁面的 `page` 代號同時是 GA 的 `content_group`。
+- **`js_error` 寫在四份 GA 片段裡**（`app.html`、`events-app.html`、`404.html`、`api/_lib/page.js`），要最早執行才抓得到模組載入失敗，改的話四處一起改。
+- **Worker 要另外部署**：從 `config/` 跑 `npx wrangler deploy`，Vercel 不會部署它。
+- **本機看不到 GA 請求是正常的**：gtag 只在 `kadotw.app` 載入，要檢查事件請看 console 的 `dataLayer`。
+- **驗證**：雲端 Chromium＋假資料，逐一點擊各頁並比對送出的事件；沒有真機、沒有在 GA 後台確認。
+
 **v43（2026/12/21～12/22）：介面細修（活動頁手機頂列、同場地併卡、底色／關閉鈕統一）＋活動頁 pill 消失 bug 修正**：這一輪全部只改了工作目錄，**沒有 commit、沒有在真機／本機瀏覽器完整驗證**（只做了 JS `node --check`、CSS 大括號配對，以及用雲端瀏覽器看線上舊版重現 bug）。Gill 的 commit 訊息偏好：英文、條列。
 - **活動頁手機頂列改 grid（`css/events.css` 檔尾 `@media (max-width: 991px)` 區塊）**：`#eventsTopBar` 變 grid（`auto minmax(0,1fr) 44px`），`header`／`.toolbar`／`.events-filter-row`／`#eventsFilterBar` 都 `display: contents`，HTML 與 JS（搬快速篩選、`sortWidget.render`）不用動。第 1 列訪客 banner、2 列 logo pin／搜尋框／單顆「另一個檢視」圓鈕、3 列 pill＋筆數（月曆模式筆數下移到第 4 列、pill 列滿寬）、4 列排序／排列切換或月份導覽、5 列星期列。`--events-top-bar-height` fallback 211px → 194px。
 - **同場地併卡（`js/ui/grid.js` `groupLocations`）**：key＝場地名＋期間限定＋地點，同場地多作品併成一張卡；卡片底部 `.card-works` 為橫向標籤列（`.tag-work` 白底藍字、左右 16px 淡出遮罩）。機台 Modal（`js/core/main.js` `openGridModal`）改成 `.modal-works` chip 切換，外包 `.modal-works-wrap`，滑鼠裝置（`pointer: fine`）有上一個／下一個箭頭（`updateWorksNav`，一次捲 60% 寬，GA `modal_works_nav_click`）；chip 列左右 16px 直接裁切（不淡出），比照活動 Modal 的相關機台列。
@@ -166,7 +176,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 **機台狀態一鍵回報（「機台還在／不在了」，v36，前端／Worker 皆已 commit／部署上線）**：痛點是「使用者發現機台不在了但懶得填回報表單」，做成 grid modal／地圖詳情面板（桌機側邊欄／mobile bottom sheet）共用的兩顆小按鈕，點下去立刻送出、不用填任何欄位。動到 `js/shared/utils.js`（新增 `machineReportButtonsHtml()`／`submitMachineReport()`／`getMachineReportState()`／`machineReportedText()` 等）、`js/core/main.js`（grid modal 插入按鈕、既有 document click 委派監聽器新增 `[data-machine-report]` 分支）、`js/ui/map.js`（地圖詳情面板插入按鈕，只有非 compact 版本才有，跟其他 `.popup-actions` 內容一致）、`css/style.css`（`.popup-report-group`／`.popup-report-btn`／`.popup-report-done`）、`scripts/worker.js`（跟現有 visitor-counter 共用同一支 worker，新增 `POST /report`，KV key 前綴 `report:`，成功後打 Discord webhook 通知）、`config/wrangler.toml`（補上 `DISCORD_WEBHOOK_URL` 這個密鑰要用 `wrangler secret put` 設定的說明，沒有把值寫進檔案）。
 - **按鈕比照「作品標籤點擊」既有慣例，用 `data-*` + 事件委派**，不是 inline onclick + window 掛載，理由跟 `filterByCharacter`／`trackGmapsClick` 那次一樣：機台名稱可能含特殊字元，字串拼接的 inline onclick 有拼斷風險，見上方「作品標籤點擊快速篩選」章節。
 - **防重複回報**：本機用 `localStorage`（key `machineReport:${machineId}`）記錄最近一次回報的類型跟時間，`MACHINE_REPORT_DEDUPE_DAYS = 3` 天內同一瀏覽器對同一台機台不能再回報（不分「還在」／「不在了」），超過窗口自動視為沒回報過並清掉舊紀錄；`localStorage` 不可用（無痕模式等）時一律放行，不因此擋住按鈕。UI 是樂觀更新：點下去立刻把整組按鈕換成「已回報，謝謝」文字，不等 API 回應，背景 `fetch` 失敗也靜默吞掉——低風險小功能，失敗了使用者路過還會再報一次，不值得為此加重試/錯誤提示的複雜度。
-- **資料流刻意極簡**：Worker 收到回報後只做兩件事——KV 累加該機台的 `still`／`gone` 次數（`report:${machineId}`），跟打一次 Discord webhook 通知；不落地成管理頁面、不寫回 Google Sheet（機台資料來源本來就是唯讀的已發布 CSV，前端寫不回去），事後靠 Discord 通知＋人工去 Sheet 改資料，維持現有「人工判斷、手動下架」的流程不變。之後如果 Discord 訊息量大、想要好好整理查歷史紀錄，可以再加一支 Apps Script Web App（部署方式比照專案已有的 `scripts/permanent-id.gs`）把每筆回報寫進 Sheet 新分頁，這次刻意沒做。
+- **資料流刻意極簡**：Worker 收到回報後只做兩件事——KV 累加該機台的 `still`／`gone` 次數（`report:${permId}`，2026/12/24 起改用永久ID，沒有才退回 `machineId`；舊 key 不搬移，累計從零開始），跟打一次 Discord webhook 通知；不落地成管理頁面、不寫回 Google Sheet（機台資料來源本來就是唯讀的已發布 CSV，前端寫不回去），事後靠 Discord 通知＋人工去 Sheet 改資料，維持現有「人工判斷、手動下架」的流程不變。之後如果 Discord 訊息量大、想要好好整理查歷史紀錄，可以再加一支 Apps Script Web App（部署方式比照專案已有的 `scripts/permanent-id.gs`）把每筆回報寫進 Sheet 新分頁，這次刻意沒做。
 - **⚠️ 部署前置作業（我這邊做不到，需要 Gill 手動完成）**：這支 worker 沿用既有 `visitor-counter` 部署／`VISITOR_KV` binding，不用新建 KV namespace；但要重新 `wrangler deploy` 讓 `/report` 路徑生效，且要執行一次 `wrangler secret put DISCORD_WEBHOOK_URL`（貼上 Discord 頻道 webhook 網址）通知才會真的送出——這兩步沒做之前，按鈕點了會樂觀更新本機狀態、但 Worker 那邊收不到資料（`fetch` 404／或 KV 沒寫入），純前端行為（按鈕變成「已回報」）不受影響，只是回報實際上沒送達。
 - **部署前置作業已完成**：Gill 已經跑過 `wrangler secret put DISCORD_WEBHOOK_URL`／`wrangler deploy`，`/report` 路徑跟 Discord 通知都手動測試過（`curl` 打 `/report` 回傳 `{"ok":true}`，Discord 頻道也收到通知），Worker 這端確認正常運作；前端已隨 v36 一併 commit／部署上線，網站上已經看得到按鈕。
 - **系列欄位（`loc.edition`）只有 0 或 1 個值才顯示按鈕**（Gill 這次對話追加需求）：`utils.js` 新增 `hasSingleEdition(loc)`，用 `,`／`、` 分隔符判斷（比照 `scripts/worker.js` `pickShareImage()` 既有的多值分隔慣例），填了 2 個以上系列（多系列聯名）的機台完全不顯示回報按鈕／已回報文字；沒填欄位視為「不限定」一樣顯示，不是只有剛好填 1 個才算。理由：多系列聯名的機台，回報「不在了」語意不夠明確（不確定是整台機器還是其中一個系列的活動結束），先收斂在單一系列的機台上。
@@ -778,7 +788,7 @@ grid modal（`main.js` `openGridModal()`）、地圖詳情面板（`map.js` `bui
 | `sort_panel_open`（v30.3） | 打開排序 dropdown（桌機）或 bottom sheet（手機） | `device` |
 | `sort_panel_close`（v30.3） | 使用者主動關閉排序面板/sheet，且面板原本真的是開著的（`toggleDesktopSortPanel()`/`closeDesktopSortPanel(method)`/`closeMobileSortSheet(method)` 內部都會先檢查 `wasOpen`）；選了排序選項導致的自動收合**不算**，那個時間點已經有 `sort_change` 記錄，重複記一次沒有額外資訊 | `method`(toggle_button/outside_click/switch_panel/x_button/backdrop_click), `device` |
 | `search_clear`（v30.3） | 點擊搜尋框的清除（X）按鈕；桌機/手機兩個輸入框各自的清除鈕都會觸發（因為兩邊 value 是同步的，清一邊等於兩邊都清空，但只算使用者實際點擊的那一顆按鈕） | `source`(desktop_toolbar/mobile_toolbar), `device` |
-| `grid_modal_close`（v30.3） | 關閉列表模式的機台詳情彈窗（grid modal）；`method` 判斷邏輯比照 `changelog_close`：background 點擊時 `closeGridModal(event)` 有傳事件物件、X 按鈕 `closeGridModal()` 沒有傳 | `method`(x_button/backdrop_click), `device` |
+| `grid_modal_close`（v30.3，⚠️ 彈窗改成地點頁後不再送出） | 關閉列表模式的機台詳情彈窗（grid modal）；`method` 判斷邏輯比照 `changelog_close`：background 點擊時 `closeGridModal(event)` 有傳事件物件、X 按鈕 `closeGridModal()` 沒有傳 | `method`(x_button/backdrop_click), `device` |
 | `character_tag_click`（v33.4 新增） | 點擊機台詳情彈窗（grid modal）／地圖詳情面板（桌機側邊欄／mobile bottom sheet）的「作品」標籤，篩出同作品所有機台 | `character`, `machine_id`, `source`(grid_modal/map_detail_panel), `device` |
 
 **追蹤時的保護機制**（避免程式自動觸發的行為污染數據）：
@@ -1171,10 +1181,10 @@ FAB 原本放在 `#topBar`／`#eventsTopBar`（滑動隱藏用的 wrapper）裡�
 | `events_month_nav`（新增） | 點月曆「上一月／下一月」導航按鈕 | `direction`(prev/next), `device` |
 | `events_week_expand`（新增） | 點某週橫幅清單的「全部顯示／部分顯示」切換按鈕 | `week_key`, `action`(expand/collapse), `device` |
 | `events_day_more_open` | 打開「當日活動」清單 drawer | `date_key`, `count`, `device` |
-| `events_day_more_close` | 關閉 drawer | `method`(x_button/backdrop_click/other/view_switch), `device` |
+| `events_day_more_close` | 關閉 drawer | `method`(x_button/backdrop_click/view_switch), `device` |
 | `events_detail_open` | 打開活動詳情 Modal | `event_id`(該組所有地點 id 用 `+` join), `location_count`, `source`, `device` |
 | `events_detail_close` | 關閉活動詳情 Modal | `method`(backdrop_click/x_button), `device` |
-| `events_city_tab_switch` | 詳情 Modal 內切換城市頁籤 | `machine_id`, `source`, `device` |
+| `events_city_tab_switch` | 詳情 Modal／活動頁切換地點頁籤 | `event_id`, `perm_id`, `source`, `device` |
 | `events_carousel_nav` | 詳情 Modal 輪播圖切換 | `direction`, `device` |
 | `events_lightbox_open`（v33.1 新增） | 詳情 Modal 內點圖放大（`data-lightbox`） | `event_id`, `device` |
 | `related_machines_nav_click`（v33.3 新增） | 詳情 Modal「相關機台」卡片列左右箭頭按鈕，捲動卡片列 | `direction`(prev/next), `event_id`, `source`, `device` |
@@ -1187,7 +1197,7 @@ FAB 原本放在 `#topBar`／`#eventsTopBar`（滑動隱藏用的 wrapper）裡�
 | `events_share_link_target_missing` | 永久ID、A 欄流水號都找不到對應地點，顯示「已下架」toast（v33 上線） | `event_id`, `device` |
 | `events_search` | 搜尋框輸入（debounce 800ms，關鍵字長度 ≥2 才記） | `search_term`, `device` |
 | `events_search_url_restored`（v33.4 新增） | 讀到 `?q=`／篩選參數／`view=calendar` 任一參數並還原成搜尋/篩選狀態的那一刻（帶搜尋條件的網址被打開，`?event=` 分享連結的 else 分支） | `has_keyword`, `has_filter`, `view`(calendar/collage), `device` |
-| `gmaps_click` | 詳情 Modal 內點「在 Google Maps 查看」 | `machine_id`, `source`, `device` |
+| `gmaps_click` | 詳情 Modal／活動頁點 Google Maps | `event_id`, `perm_id`, `source`, `device` |
 | `search_box_focus` / `search_clear` | 搜尋框聚焦/清除（沿用首頁事件名稱） | `source`(events_desktop_toolbar/events_mobile_toolbar), `device` |
 | `filter_click`／`filter_clear`／`filter_panel_open`／`filter_panel_close`（`gaPrefix: 'events_filter'`） | 篩選 pill/面板互動（`filter-widget.js` 內部送出，事件名稱前綴由呼叫方決定，這裡實際送出的名稱是 `events_filter_click` 等） | 同首頁對應事件 |
 | `sort_panel_open`／`sort_panel_close`／`sort_change`／`geo_permission_result`（`gaPrefix: 'events_sort'`） | 排序面板互動（`sort-widget.js` 內部送出，實際事件名稱是 `events_sort_panel_open` 等） | 同首頁對應事件 |

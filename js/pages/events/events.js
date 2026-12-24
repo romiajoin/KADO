@@ -1,6 +1,7 @@
 // events.js — 活動行事曆頁面邏輯（events.html 專用）
 
-import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox } from '../../shared/utils.js';
+import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, withShareUtm, VISIT_ENTRY } from '../../shared/utils.js';
+import { aliasesOf } from '../../shared/work-aliases.js';
 import { getEndingBadge } from '../../shared/utils.js';
 import { TW_CITY_ORDER, matchesSearch } from '../../shared/utils.js';
 import { haversineKm } from '../../shared/utils.js';
@@ -83,7 +84,7 @@ function visibleEvents() {
       && (!eventsTimeFilter.ongoingOnly || (ev.start <= today && ev.end >= today))
       // 機台篩選：檢查是否有相關機台
       && (!eventsMachineFilter.onlyWithMachines || findRelatedMachines(ev, allMachines, [ev]).length > 0)
-      && matchesSearch(kw, [ev.title, ...(ev.characters || []), ev.city, ev.venue]));
+      && matchesSearch(kw, [ev.title, ...(ev.characters || []), ...aliasesOf(ev.characters || []), ev.city, ev.venue]));
 }
 
 let groupKeyMap = null;
@@ -162,8 +163,89 @@ function buildGroups(events) {
   return Array.from(map.values());
 }
 
+// 這檔活動的獨立頁網址：代表 ID 取最早產生的永久ID，規則要跟 api/_lib/events.js 的 buildGroups() 一致
+function groupHref(group) {
+  const permId = group.locations.map((l) => l.permId).filter(Boolean).sort()[0];
+  return permId ? `/events/${encodeURIComponent(permId)}` : '/events';
+}
+
+// 月曆當日面板的卡片：標題是真正的連結（可另開分頁），但一般點擊維持開彈窗。總覽的卡片直接進活動頁，見 goToEventPage()。
+// 按著 Cmd／Ctrl／Shift 點卡片裡的連結時交還給瀏覽器處理；回傳 true 代表不要開彈窗。
+function letBrowserOpenLink(e) {
+  if (!e.target.closest('a[href]')) return false;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return true;
+  e.preventDefault();
+  return false;
+}
+
 function visibleGroups() {
   return buildGroups(visibleEvents());
+}
+
+// ===== 總覽：點卡片直接進活動頁，按上一頁回到原本的位置 =====
+// 多數瀏覽器按上一頁會整頁原封不動還原；沒還原（整頁重新載入）時，用離開前存的狀態接回去。
+// 搜尋、類型／作品／縣市篩選、版型本來就在網址上，這裡只補網址沒有的：快速篩選、排序、看到哪一張卡片
+const RETURN_KEY = 'kado_events_return';
+const returnState = (() => {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!nav || nav.type !== 'back_forward') return null;
+    const saved = JSON.parse(sessionStorage.getItem(RETURN_KEY));
+    return saved && saved.url === location.pathname + location.search ? saved : null;
+  } catch { return null; }
+})();
+let returnCancelled = false; // 使用者已經自己開始捲動，就不要再把畫面拉走
+if (returnState) {
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => {
+    window.addEventListener(type, () => { returnCancelled = true; }, { once: true, passive: true });
+  });
+}
+let appendMoreCards = null; // 目前版型「再補一批卡片」的函式，沒有更多時回傳 false
+
+function overviewScroller() {
+  return document.getElementById(state.collageLayout === 'list' ? 'eventsCollageListWrap' : 'eventsCollageGrid');
+}
+
+function goToEventPage(e, card, source) {
+  const group = findGroupByKey(card.dataset.groupKey);
+  if (!group) return;
+  // 沿用原本開彈窗的事件名稱，報表數字才接得起來
+  gtag('event', 'events_detail_open', {
+    event_id: group.locations.map((l) => l.id).join('+'),
+    location_count: group.locations.length,
+    source, device: getDeviceType(), transport_type: 'beacon',
+  });
+  const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+  if (!newTab) {
+    try {
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify({
+        url: location.pathname + location.search,
+        key: card.dataset.groupKey,
+        top: card.getBoundingClientRect().top,
+        ongoingOnly: eventsTimeFilter.ongoingOnly,
+        onlyWithMachines: eventsMachineFilter.onlyWithMachines,
+        sort: sortWidget.getState(),
+      }));
+    } catch { /* 無痕模式等情況存不了，只是回來時不會接回位置 */ }
+  }
+  if (e.target.closest('a[href]')) return; // 點在連結上，交給瀏覽器
+  // 列表卡片的連結只有標題，點其他地方也要能進去
+  if (newTab) window.open(groupHref(group), '_blank', 'noopener');
+  else location.href = groupHref(group);
+}
+
+function restoreReturnPosition() {
+  if (!returnState || returnCancelled || state.view !== 'collage') return;
+  const box = overviewScroller();
+  const find = () => [...box.querySelectorAll('[data-group-key]')].find((el) => el.dataset.groupKey === returnState.key);
+  let card = find();
+  while (!card && appendMoreCards && appendMoreCards()) card = find();
+  if (!card) return;
+  const align = () => { if (!returnCancelled && card.isConnected) box.scrollTop += card.getBoundingClientRect().top - returnState.top; };
+  align();
+  // 上方圖片載入後高度會變，5 秒內跟著對齊，使用者一動就停
+  box.addEventListener('load', align, true);
+  setTimeout(() => box.removeEventListener('load', align, true), 5000);
 }
 
 function findGroupByKey(key) {
@@ -419,7 +501,13 @@ function eventGroupCardHtml(group) {
 
 function syncEventsCount() {
   const badge = document.getElementById('eventsCountBadge');
-  if (badge) badge.textContent = visibleGroups().length;
+  if (!badge) return;
+  // 只算進行中和即將開始的。篩選結果全部都結束了才改算已結束的，不然會寫「0 個」但下面有卡片
+  const groups = visibleGroups();
+  const active = groups.filter((g) => !isGroupEnded(g)).length;
+  const onlyEnded = !active && groups.length > 0;
+  badge.textContent = onlyEnded ? groups.length : active;
+  badge.nextSibling.textContent = onlyEnded ? ' 個已結束' : ' 個活動';
 }
 
 // GA: events_filter_result／events_search_no_result（比照首頁 main.js 的 trackFilterResult()，debounce 800ms）
@@ -543,6 +631,7 @@ function positionQuickFilterGroup() {
 }
 
 function renderAll() {
+  if (eventsLoaded) document.documentElement.classList.add('data-ready'); // 活動數這時才顯示（見 style.css .count-badge）
   syncEventsCount();
   if (state.view === 'collage') renderEventsCollage();
   else renderEventsCalendar();
@@ -616,7 +705,7 @@ function collageCardHtml(group, priority = false) {
     ? `<div class="collage-card-media"><img src="${thumbUrl}" alt="${group.title}" ${priority ? 'loading="eager" fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'}></div>`
     : `<div class="collage-card-media no-image"></div>`;
   return `
-    <div class="collage-card${ended ? ' is-ended' : ''}" data-group-key="${group.key}">
+    <a class="collage-card${ended ? ' is-ended' : ''}" href="${groupHref(group)}" data-group-key="${group.key}">
       ${media}
       <div class="collage-card-pills">
         <div class="card-badge-group">
@@ -631,7 +720,7 @@ function collageCardHtml(group, priority = false) {
         <div class="collage-card-period">${group.period}</div>
         <div class="collage-card-venue">${venueLabel}</div>
       </div>
-    </div>`;
+    </a>`;
 }
 
 // 資料還沒回來時（使用者在載入期間就切換檢視／版型）要顯示 skeleton，不是「找不到」也不是失敗；
@@ -643,7 +732,7 @@ function collageEmptyHtml(kind) {
   // loadEvents() 失敗時只會回傳空陣列（不會 throw），這時顯示「找不到符合篩選條件」會誤導使用者。
   // eventsLoaded 為 false 有兩種可能：還在載入（顯示 skeleton）／真的失敗（eventsLoadFailed，顯示錯誤＋重試）。
   if (eventsLoadFailed) {
-    return `<div class="empty-state load-error"><p>❌ 活動資料載入失敗</p><small>請確認網路連線，或稍後再試</small><button type="button" class="load-retry-btn" onclick="location.reload()">重新載入</button></div>`;
+    return `<div class="empty-state load-error"><p>❌ 活動資料載入失敗</p><small>請確認網路連線，或稍後再試</small><button type="button" class="load-retry-btn">重新載入</button></div>`;
   }
   if (!eventsLoaded) return kind === 'list' ? LIST_SKELETON_HTML : COLLAGE_SKELETON_HTML;
   return `<div class="empty-state">找不到符合篩選條件的活動 இдஇ</div>`;
@@ -683,13 +772,14 @@ function scheduleIdle(fn) {
 
 function renderCollageGrid(groups) {
   lastCollageGridGroups = groups;
+  appendMoreCards = null;
   const token = ++collageRenderToken; // 舊的 IntersectionObserver 會因 token 不符而自動失效
   const grid = document.getElementById('eventsCollageGrid');
   if (!grid.dataset.clickBound) {
     grid.dataset.clickBound = '1';
     grid.addEventListener('click', (e) => {
       const card = e.target.closest('.collage-card');
-      if (card && grid.contains(card)) openGroupFromKey(card.dataset.groupKey, 'events_collage_grid');
+      if (card && grid.contains(card)) goToEventPage(e, card, 'events_collage_grid');
     });
   }
   if (!groups.length) {
@@ -725,6 +815,7 @@ function renderCollageGrid(groups) {
     if (observer) observeColumnEnds();
     else if (hasMore()) scheduleIdle(appendChunk);
   };
+  appendMoreCards = () => { if (!hasMore()) return false; appendChunk(); return true; };
   if (!hasMore()) return;
   if ('IntersectionObserver' in window) {
     // 剩下的卡片「捲到快到底才補」：每欄最後一張卡片進入（容器底部往下 1200px 內）就再補一批。
@@ -807,7 +898,7 @@ function locCardTopHtml(group, { ended, badge }) {
           </div>
           ${ended ? `<div class="ending-badge ended-badge">已結束</div>` : (badge ? `<div class="ending-badge">${badge}</div>` : '')}
         </div>
-        <div class="card-name">${group.title}</div>
+        <div class="card-name"><a class="card-name-link" href="${groupHref(group)}">${group.title}</a></div>
         ${group.period ? `<div class="card-limited">期間限定：${group.period}</div>` : ''}
         <div class="card-tags">${tags}</div>
       </div>`;
@@ -836,15 +927,16 @@ let listObserver = null;
 
 function renderCollageList(groups) {
   const token = ++listRenderToken;
+  appendMoreCards = null;
   if (listObserver) { listObserver.disconnect(); listObserver = null; }
   const list = document.getElementById('eventsCollageList');
   if (!list.dataset.clickBound) {
     list.dataset.clickBound = '1';
-    // 整張卡片都可以點擊展開詳情，不再只限「詳情」按鈕；按鈕本身仍保留（視覺提示 + 冗餘點擊目標），
+    // 整張卡片都可以點擊進活動頁，不再只限「詳情」按鈕；按鈕本身仍保留（視覺提示 + 冗餘點擊目標），
     // 按鈕的 click 會冒泡到卡片，委派在卡片層級統一處理，只會觸發一次。
     list.addEventListener('click', (e) => {
       const card = e.target.closest('.loc-card-grid');
-      if (card && list.contains(card)) openGroupFromKey(card.dataset.groupKey, 'events_collage_list');
+      if (card && list.contains(card)) goToEventPage(e, card, 'events_collage_list');
     });
   }
   if (!groups.length) {
@@ -870,6 +962,7 @@ function renderCollageList(groups) {
     }
   };
 
+  appendMoreCards = () => { if (offset >= groups.length) return false; appendChunk(); return true; };
   if ('IntersectionObserver' in window) {
     // 最後一張卡片進入「捲動容器底部往下 1200px」的範圍就補下一批
     listObserver = new IntersectionObserver((entries) => {
@@ -893,7 +986,8 @@ function applyCollageContainers() {
   document.getElementById('eventsCollageListWrap').hidden = !(state.view === 'collage' && state.collageLayout === 'list');
 }
 
-function setView(view) {
+// auto：網址參數還原時由程式切換，不是使用者按的，不送 GA（setCollageLayout() 同）
+function setView(view, { auto = false } = {}) {
   if (state.view === view) return;
 
   if (document.getElementById('dayEventsOverlay').classList.contains('show')) {
@@ -922,7 +1016,7 @@ function setView(view) {
   renderAll();
 
   resetEventsTopBarScrollState();
-  gtag('event', 'events_view_switch', { view, device: getDeviceType() });
+  if (!auto) gtag('event', 'events_view_switch', { view, device: getDeviceType() });
 }
 
 function updateCollageLayoutBtns() {
@@ -933,7 +1027,7 @@ function updateCollageLayoutBtns() {
   });
 }
 
-function setCollageLayout(layout) {
+function setCollageLayout(layout, { auto = false } = {}) {
   if (state.collageLayout === layout) return;
   state.collageLayout = layout;
   updateCollageLayoutBtns();
@@ -941,7 +1035,7 @@ function setCollageLayout(layout) {
   renderEventsCollage();
 
   resetEventsTopBarScrollState();
-  gtag('event', 'events_collage_layout_switch', { layout, device: getDeviceType() });
+  if (!auto) gtag('event', 'events_collage_layout_switch', { layout, device: getDeviceType() });
 }
 
 function ipOptions() {
@@ -998,7 +1092,8 @@ const EVENTS_SORT_OPTIONS = [
 
 const sortWidget = createSortWidget({
   options: EVENTS_SORT_OPTIONS,
-  initialKey: 'end_date_asc',
+  // 從活動頁按上一頁回來時接回原本的排序；距離排序需要重新定位，不還原
+  initialKey: EVENTS_SORT_OPTIONS.find((o) => o.key === returnState?.sort && !o.isDistance)?.key || 'end_date_asc',
   sheetOverlayId: 'eventsSortSheetOverlay',
   sheetHintId: 'eventsSortSheetHint',
   sheetOptionsId: 'eventsSortSheetOptions',
@@ -1037,7 +1132,8 @@ function shiftMonth(delta) {
   renderAll();
 }
 
-function openDayEventsPanel(key) {
+// entry：'click'＝點日期打開；網址帶 ?day= 自動打開時傳 VISIT_ENTRY
+function openDayEventsPanel(key, entry = 'click') {
   currentOpenDayKey = key;
   const [y, m, d] = key.split('-').map(Number);
   const date = new Date(y, m, d);
@@ -1051,7 +1147,8 @@ function openDayEventsPanel(key) {
     `<div class="events-card-list">${dayEvents.map(eventGroupCardHtml).join('')}</div>`;
   document.getElementById('dayEventsBody').querySelectorAll('.loc-card-grid').forEach((card) => {
     card.classList.add('is-clickable');
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      if (letBrowserOpenLink(e)) return;
       openGroupFromKey(card.dataset.groupKey, 'events_day_panel');
 
       document.getElementById('dayEventsBody').querySelectorAll('.loc-card-grid').forEach((c) => {
@@ -1066,7 +1163,7 @@ function openDayEventsPanel(key) {
   if (window.matchMedia('(max-width: 720px)').matches) {
     document.body.style.overflow = 'hidden';
   }
-  gtag('event', 'events_day_more_open', { date_key: key, count: dayEvents.length, device: getDeviceType() });
+  gtag('event', 'events_day_more_open', { date_key: key, count: dayEvents.length, entry, device: getDeviceType() });
   eventsSyncSearchUrl(); // 網址列同步 ?day=，複製網址列就能分享「當天活動清單」這個狀態
 }
 
@@ -1077,15 +1174,22 @@ function closeDayEventsPanel(e, methodOverride) {
   document.body.classList.remove('day-events-open');
   document.body.style.overflow = '';
 
-  const method = methodOverride || (e ? 'backdrop_click' : 'other');
+  const method = methodOverride || 'backdrop_click';
   gtag('event', 'events_day_more_close', { method, device: getDeviceType() });
 
   currentOpenDayKey = null;
   eventsSyncSearchUrl(); // 關閉面板後網址列的 ?day= 也要拿掉，不然重新整理會又自動彈開
 }
 
+// 載入失敗的「重新載入」按鈕（collageEmptyHtml()）
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.load-retry-btn')) return;
+  gtag('event', 'data_load_retry', { source: 'events_page', device: getDeviceType(), transport_type: 'beacon' });
+  location.reload();
+});
+
 document.getElementById('dayEventsOverlay').addEventListener('click', closeDayEventsPanel);
-document.getElementById('dayEventsClose').addEventListener('click', () => closeDayEventsPanel());
+document.getElementById('dayEventsClose').addEventListener('click', () => closeDayEventsPanel(null, 'x_button'));
 
 function syncEventsPanelOffset() {
   const main = document.querySelector('.events-page-body');
@@ -1203,11 +1307,11 @@ function relatedMachinesHtml(loc, group) {
   if (!related.length) return '';
   // 手機、桌機一律同頁跳轉（Gill 回報：切換機台與活動不要另開分頁）。
   const items = related.map((m) => {
-    const href = `/?id=${encodeURIComponent(m.permId || m.id)}`;
+    const href = `/places/${encodeURIComponent(m.permId)}`; // 會轉到那間店的地點頁並選到這一台
     // 作品（IP）欄是選填，機台沒填時退回顯示機台名稱，避免卡片空白
     const label = m.character || m.name;
     return `
-      <a class="related-machine-item" href="${href}" data-machine-id="${m.id}">
+      <a class="related-machine-item" href="${href}" data-machine-id="${m.id}" data-perm-id="${m.permId}">
         <span class="type-badge ${machineTypeClass(m.type)}">${MACHINE_TYPE_BADGE_ICON[m.type] || ''}</span>
         <span class="related-machine-name">${label}</span>
       </a>`;
@@ -1321,14 +1425,14 @@ function locationSectionHtml(group, locIndex) {
 function bindLocationSectionEvents(group, locIndex, source) {
   const loc = group.locations[locIndex];
   document.getElementById('eventDetailGmaps').addEventListener('click', () => {
-    gtag('event', 'gmaps_click', { machine_id: loc.id, source, device: getDeviceType() });
+    gtag('event', 'gmaps_click', { event_id: loc.id, perm_id: loc.permId, source, device: getDeviceType() });
   });
   // GA: event_note_link_click（「更多資訊：查看」外連，note 欄是每個地點各自的網址；event_id 用該地點的 A 欄 id，
   // 跟同一個函式裡的 gmaps_click／character_tag_click 一致）
   const noteLink = document.querySelector('#eventDetailLocationSlot .event-note-link');
   if (noteLink) {
     noteLink.addEventListener('click', () => {
-      gtag('event', 'event_note_link_click', { event_id: loc.id, source, device: getDeviceType() });
+      gtag('event', 'event_note_link_click', { event_id: loc.id, perm_id: loc.permId, source, device: getDeviceType() });
     });
   }
   document.getElementById('eventDetailShare').addEventListener('click', () => shareEvent(group, source));
@@ -1361,6 +1465,7 @@ function bindLocationSectionEvents(group, locIndex, source) {
     el.addEventListener('click', () => {
       gtag('event', 'related_machine_click', {
         machine_id: el.dataset.machineId,
+        perm_id: el.dataset.permId,
         event_id: loc.id,
         source,
         device: getDeviceType(),
@@ -1415,7 +1520,7 @@ function openEventDetailModal(group, source = 'calendar_bar', initialLocIndex = 
         document.getElementById('eventDetailLocationSlot').innerHTML = locationSectionHtml(group, idx);
         bindLocationSectionEvents(group, idx, source);
         openModalState = { group, idx, source };
-        gtag('event', 'events_city_tab_switch', { machine_id: group.locations[idx].id, source, device: getDeviceType() });
+        gtag('event', 'events_city_tab_switch', { event_id: group.locations[idx].id, perm_id: group.locations[idx].permId, source, device: getDeviceType() });
       });
     });
   }
@@ -1429,7 +1534,7 @@ function openEventDetailModal(group, source = 'calendar_bar', initialLocIndex = 
   });
 }
 
-function closeEventDetailModal(e) {
+function closeEventDetailModal(e, methodOverride) {
 
   if (e && e.target !== document.getElementById('eventDetailOverlay')) return;
   document.getElementById('eventDetailOverlay').classList.remove('show');
@@ -1447,34 +1552,17 @@ function closeEventDetailModal(e) {
   document.getElementById('dayEventsBody')?.querySelectorAll('.loc-card-grid.selected')
     .forEach((c) => c.classList.remove('selected'));
   syncSelectedCards();
-  gtag('event', 'events_detail_close', { method: e ? 'backdrop_click' : 'x_button', device: getDeviceType() });
+  gtag('event', 'events_detail_close', { method: methodOverride || (e ? 'backdrop_click' : 'x_button'), device: getDeviceType() });
 }
 
 document.getElementById('eventDetailOverlay').addEventListener('click', closeEventDetailModal);
 document.getElementById('eventDetailClose').addEventListener('click', () => closeEventDetailModal());
 
 function shareEvent(group, source) {
-
-  const primary = group.locations[0];
-  // 分享出去的連結走 /api/event-share?id=xxx，讓 LINE/Threads 等平台的爬蟲能讀到
-  // 這個活動對應的 og:image（指定分享圖，沒填則用活動預設圖，見 api/event-share.js）；
-  // 真人點進來後，那支 function 會立刻導回這裡（/events?event=xxx），使用體驗不變。
-  // 網址帶永久ID（O欄，見「分享連結永久ID機制（活動版）」），不是 A 欄流水號——
-  // 跟機台 shareLocation() 同一個理由，A 欄被管理者重新編號後舊連結不該連到別的活動。
-  // GA 的 event_id 維持用 A 欄 id（join 多地點），跟 events_detail_open 等其他事件的
-  // event_id 格式一致，方便在 GA4 後台串同一組活動的完整互動路徑，不因這次改動而切格式。
-  // 帶上 from，讓 /api/event-share 知道這個分享按鈕是從哪個入口點開的（總覽·拼貼格／
-  // 總覽·列表／月曆 events-bar／月曆 day-events-panel 的 events-card），server 端會依此：
-  //   1. 從活動試算表 N 欄挑對應那一張分享圖（見 api/event-share.js 的 pickShareImage()）
-  //   2. 決定真人點開後背景要還原成拼貼格／列表／月曆（見 backgroundParamsFor()）
-  const FROM_BY_SOURCE = {
-    events_collage_grid: 'grid',
-    events_collage_list: 'list',
-    calendar_bar: 'bar',
-    events_day_panel: 'card',
-  };
-  const from = FROM_BY_SOURCE[source] || 'grid';
-  const url = `${window.location.origin}/api/event-share?id=${encodeURIComponent(primary.permId)}&from=${from}`;
+  // 分享的是活動頁網址（/events/<永久ID>，見 api/event.js），跟活動頁自己的分享鈕一致；
+  // 預覽的標題、說明、圖片都由活動頁輸出。以前分享出去的 /api/event-share 連結仍然有效。
+  // GA 的 event_id 用 A 欄 id（join 多地點），跟 events_detail_open 等其他事件格式一致。
+  const url = withShareUtm(`${window.location.origin}${groupHref(group)}`, 'events_modal');
   gtag('event', 'events_share_click', {
     event_id: group.locations.map((l) => l.id).join('+'),
     source, device: getDeviceType(),
@@ -1572,7 +1660,7 @@ function setEventsSearchKeyword(value) {
 // 月曆（篩選後的月曆會只剩符合的橫幅），總覽模式點進來留在總覽，比照 app.html 地圖模式
 // 點作品標籤會留在地圖、不會被推去列表 view 的邏輯。
 function filterEventsByCharacter(character, eventId, source) {
-  closeEventDetailModal();
+  closeEventDetailModal(null, 'character_tag');
   setEventsSearchKeyword(character); // 內部已經會 renderAll() + eventsSyncSearchUrl()
   // GA: character_tag_click（沿用跟 app.html 機台詳情彈窗同一個事件名稱，source 用來分辨觸發頁面/位置）
   gtag('event', 'character_tag_click', {
@@ -1633,12 +1721,20 @@ document.querySelectorAll('.report-link').forEach((link) => {
   // 本身能不能顯示，不該讓整頁初始畫面多等一份 sheet 才出現（原本兩份 await Promise.all
   // 綁在一起是 v33 造成頁面變慢的主因，見 machineTypeBadgesHtml()／relatedMachinesHtml()）。
   initQuickFilters();
+  if (returnState) {
+    eventsTimeFilter.ongoingOnly = !!returnState.ongoingOnly;
+    eventsMachineFilter.onlyWithMachines = !!returnState.onlyWithMachines;
+    renderQuickFilters();
+  }
   await loadEvents();
+  // GA: data_load_error（使用者看到「活動資料載入失敗」；loadEvents() 失敗不會 throw，只能看旗標）
+  if (eventsLoadFailed) gtag('event', 'data_load_error', { source: 'events_page', device: getDeviceType() });
   filterWidget.render();
   positionQuickFilterGroup();
   sortWidget.render(document.getElementById('eventsFilterBar'));
   updateCollageLayoutBtns();
   renderAll();
+  window.__hideSplash?.(); // 收掉開場畫面（見 events-app.html <head>）；載入失敗也會走到這裡
   initEventsTopBarScroll();
   gtag('event', 'events_page_view', { device: getDeviceType() });
 
@@ -1648,6 +1744,7 @@ document.querySelectorAll('.report-link').forEach((link) => {
   // 這條萬一失敗（機台 Sheet 掛了）不該讓活動行事曆整頁掛掉，獨立 catch 成空陣列。
   loadMachines().catch(() => []).then(() => {
     renderAll();
+    restoreReturnPosition(); // 整份重畫會回到第一批卡片，要再接回一次
     if (openModalState) {
       const { group, idx, source } = openModalState;
       document.getElementById('eventDetailLocationSlot').innerHTML = locationSectionHtml(group, idx);
@@ -1655,7 +1752,7 @@ document.querySelectorAll('.report-link').forEach((link) => {
     }
   });
 
-  // 偵測 ?event=<地點永久ID> 分享連結：機台端「期間活動」標籤、跟這裡的分享按鈕（shareEvent）都會產生這種連結。
+  // 偵測 ?event=<地點永久ID> 分享連結：機台端「期間活動」標籤、跟以前的分享連結（api/event-share.js）都會產生這種連結。
   // 活動地點現在也有 O 欄永久ID（比照機台 Q 欄機制，見「分享連結永久ID機制（活動版）」），
   // 三段式判斷完全比照機台 app.html 的 ?id= 解析邏輯（見 js/main.js）：
   //   1. 永久ID精準比對成功 → 正常開啟對應活動詳情＋地點
@@ -1665,11 +1762,11 @@ document.querySelectorAll('.report-link').forEach((link) => {
   const eventUrlParams = new URLSearchParams(window.location.search);
   const eventLocId = eventUrlParams.get('event');
   if (eventLocId) {
-    // 分享連結若帶 layout=list／view=calendar（見 shareEvent() 與 api/event-share.js 的
+    // 分享連結若帶 layout=list／view=calendar（見 api/event-share.js 的
     // backgroundParamsFor()），開彈窗前先把背景切成對應版面，不然彈窗關掉後看到的會是
     // 預設拼貼格，跟分享者當初看到的版面不一致。
-    if (eventUrlParams.get('layout') === 'list') setCollageLayout('list');
-    if (eventUrlParams.get('view') === 'calendar') setView('calendar');
+    if (eventUrlParams.get('layout') === 'list') setCollageLayout('list', { auto: true });
+    if (eventUrlParams.get('view') === 'calendar') setView('calendar', { auto: true });
     const exactTarget = allEvents.find((ev) => ev.permId === eventLocId);
     const legacyTarget = exactTarget ? null : allEvents.find((ev) => ev.id === eventLocId);
 
@@ -1677,13 +1774,13 @@ document.querySelectorAll('.report-link').forEach((link) => {
       const group = findGroupByKey(groupKey(exactTarget));
       const idx = group ? group.locations.findIndex((l) => l.permId === eventLocId) : -1;
       if (group) openEventDetailModal(group, 'share_link', idx < 0 ? 0 : idx);
-      gtag('event', 'events_share_link_opened', { event_id: exactTarget.id, device: getDeviceType() });
+      gtag('event', 'events_share_link_opened', { event_id: exactTarget.id, entry: VISIT_ENTRY, device: getDeviceType() });
     } else if (legacyTarget) {
       // 舊格式連結、靠 A 欄 fallback 找到列，但無法確認是不是原本那一個地點，刻意不顯示任何內容
-      gtag('event', 'events_share_link_legacy_fallback', { event_id: eventLocId, device: getDeviceType() });
+      gtag('event', 'events_share_link_legacy_fallback', { event_id: eventLocId, entry: VISIT_ENTRY, device: getDeviceType() });
     } else {
       showEventToast('這個活動的資訊已經下架囉');
-      gtag('event', 'events_share_link_target_missing', { event_id: eventLocId, device: getDeviceType() });
+      gtag('event', 'events_share_link_target_missing', { event_id: eventLocId, entry: VISIT_ENTRY, device: getDeviceType() });
     }
   } else {
     // 沒有 ?event=，改偵測「搜尋結果」分享連結：?q=關鍵字&category=..&ip=..&city=..&view=calendar，
@@ -1716,8 +1813,8 @@ document.querySelectorAll('.report-link').forEach((link) => {
       // filterWidget.render() 會清空整個 #eventsFilterBar，連排序鈕（.sort-group）一起刪掉，要補畫
       sortWidget.render(document.getElementById('eventsFilterBar'));
       renderQuickFilters();
-      if (urlView === 'calendar') setView('calendar');
-      if (urlLayout === 'list') setCollageLayout('list');
+      if (urlView === 'calendar') setView('calendar', { auto: true });
+      if (urlLayout === 'list') setCollageLayout('list', { auto: true });
       renderAll();
       // ?day= 深連結：還原到那一天所在的月份，再展開當天面板（openDayEventsPanel 內部
       // 會自己算 eventsForDate()，不依賴 state.month，但背後月曆畫面要顯示對的月份才不會錯亂）
@@ -1728,16 +1825,18 @@ document.querySelectorAll('.report-link').forEach((link) => {
           const target = startOfMonth(new Date(dy, dm, dd));
           state.month = target < MIN_MONTH ? MIN_MONTH : target;
           renderAll();
-          openDayEventsPanel(dayKey);
+          openDayEventsPanel(dayKey, VISIT_ENTRY);
         }
       }
       // GA: events_search_url_restored（帶著搜尋/篩選參數的網址被打開，狀態被還原）
       gtag('event', 'events_search_url_restored', {
+        entry: VISIT_ENTRY,
         has_keyword: !!q,
         has_filter: hasFilterParams,
         view: urlView === 'calendar' ? 'calendar' : 'collage',
         device: getDeviceType(),
       });
     }
+    restoreReturnPosition();
   }
 })();

@@ -1,0 +1,300 @@
+/* 單一活動頁（/events/<永久ID>，api/event.js）。共用 style.css 的色彩變數、徽章與主導覽。 */
+
+/* 這頁是一般的整頁捲動，蓋掉 style.css 給 app 頁面用的固定高度 */
+body.event-page {
+  display: block;
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  background: var(--fill-white);
+}
+/* 淺藍統一用全站的 --fill-blue-8。它是半透明的，橫幅固定在上方時內容會從後面透出來，所以底下墊一層白色 */
+.event-page .visitor-banner { background: linear-gradient(var(--fill-blue-8), var(--fill-blue-8)), var(--fill-white); }
+/* 關掉捲到頂端／底端時的回彈：訪客橫幅和頂列是 sticky，回彈時會跟著整頁被拉下來。
+   要設在 html 上才會作用到整頁捲動；這支 CSS 只有活動頁載入，不影響其他頁 */
+html { overscroll-behavior-y: none; }
+body.event-page.no-banner { --banner-h: 0px; } /* 404／503 頁沒有訪客橫幅，桌機側欄從最上面開始 */
+/* 訪客橫幅固定在畫面最上方。用 sticky 而不是 fixed：會保留自己的高度，不用另外補 padding，
+   人數載入失敗、橫幅收起時版面也會自動往上補齊 */
+body.event-page .top-bar { position: sticky; top: 0; z-index: 700; will-change: auto; }
+.event-page .app-nav-item[aria-current="true"] { color: var(--fill-blue); font-weight: 700; }
+@media (min-width: 992px) { .event-page .app-nav-item[aria-current="true"] { background: var(--fill-blue-8); } }
+.event-page .app-nav-item[aria-current="true"] .ic-o { display: none; }
+.event-page .app-nav-item[aria-current="true"] .ic-f { display: inline; }
+.event-page a:focus-visible,
+.event-page button:focus-visible { outline: 2px solid var(--fill-blue); outline-offset: 2px; }
+
+.ev-main { max-width: 1160px; margin: 0 auto; padding: 0px 16px 84px; } /* 下方 84px＝回到頂端按鈕 52px＋上下各 16px，捲到底時不會壓到最後一排標籤 */
+.ev-main a { color: var(--fill-blue); text-underline-offset: 3px; }
+
+/* 上方固定的毛玻璃頂列，一開始的位置就等於固定時的位置，捲動時不會先移動一小段：
+   - 手機：訪客橫幅 → logo＋搜尋框（76px）；.ev-toolbar 不顯示
+   - 桌機：訪客橫幅 → .ev-toolbar 的搜尋框（logo 在左側欄）。它在 .ev-main 外面，毛玻璃才能延伸到內容區左右兩側；
+     左右 padding 是算出來的，讓搜尋框對齊下方置中的卡片，改 .ev-main 的 max-width 或左右 padding 時要一起改
+   --banner-h：桌機 32px、手機沒有設定（用 33px）；人數載入失敗時 visitor.js 會設成 0，自動往上貼齊
+   毛玻璃數值同手機地圖的 .mm-venue／.mm-card（css/style.css）。header 只能在手機套：桌機的 logo 和側欄連結是 header 裡的
+   position: fixed，backdrop-filter 會讓它們改以 header 定位而跑掉 */
+.ev-search { box-sizing: border-box; }
+.ev-search input { min-width: 0; text-overflow: ellipsis; }
+.ev-search:focus-within { outline: 2px solid var(--fill-blue); }
+@media (max-width: 991px) {
+  .event-page .visitor-banner { height: 33px; padding-top: 0; padding-bottom: 0; }
+  .event-page header {
+    position: sticky; top: var(--banner-h, 33px); z-index: 101;
+    padding: 16px 16px; /* 搜尋框 55px＋上下各 16px */
+    background: rgba(255, 255, 255, 0.80);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+  .event-page header .logo { flex: none; }
+  .event-page .header-right { display: none; } /* 裡面的項目手機本來就不顯示，空容器會多佔一個間距 */
+  .event-page .search-box-mobile { flex: 1; width: auto; min-width: 0; height: 55px; padding: 0 16px; } /* 尺寸同總覽頁手機版 */
+  .ev-toolbar { display: none; }
+}
+@media (min-width: 992px) {
+  .ev-toolbar {
+    position: sticky; top: var(--banner-h); z-index: 100;
+    padding: 20px max(28px, calc((100% - 1160px) / 2 + 28px)); /* 上下間距同總覽頁 .top-bar .search-box-desktop */
+    background: rgba(255, 255, 255, 0.80);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+}
+
+/* 活動資訊、更多動漫活動各自一張淺藍卡片，配色同機台／活動列表的 .loc-card-grid */
+.ev-article, .ev-related { padding: 16px; border-radius: 16px; background: var(--fill-blue-8); }
+.ev-related { margin-top: 16px; }
+.ev-article { display: grid; gap: 24px; }
+.ev-images { display: grid; gap: 12px; align-content: start; }
+.ev-images img { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--fill-gray6); }
+/* 多張圖片：一次看一張，左右滑動或按箭頭切換。高度跟著目前這張圖（event-page.js 設定），
+   所以箭頭置中就會在目前這張圖的正中間 */
+.ev-gallery { position: relative; min-width: 0; align-self: start; }
+.ev-gallery .ev-images {
+  display: flex; gap: 0; align-items: flex-start; border-radius: 16px;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; transition: height 0.25s ease;
+}
+.ev-gallery .ev-images::-webkit-scrollbar { display: none; }
+.ev-gallery .ev-images img { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.ev-gallery .ev-images img + img { margin-bottom: -9999px; } /* 高度只由第一張決定：不然 event-page.js 設定高度之前，後面較高的圖會先把版面撐高再縮回來 */
+/* 箭頭和張數的樣式跟機台彈窗共用，在 css/style.css 的「圖片切換」 */
+.ev-detail { min-width: 0; }
+.ev-badges { display: flex; gap: 4px; margin-bottom: 12px; }
+/* 顏色規則同卡片與彈窗：白底、類型色的外框和文字（顏色由 api/event.js 帶入） */
+.ev-category { background: var(--fill-white); border: 1px solid var(--category-color); color: var(--category-color); }
+.ev-ended { background: var(--fill-gray-64); color: var(--fill-white); }
+
+.ev-main h1 { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.ev-main h2 { font-size: 16px; line-height: 1.35; margin: 0 0 16px; }
+
+.ev-date { margin: 12px 0 8px; }
+.ev-date + .ev-tabs { margin-top: 16px; }
+.ev-badges:has(.ev-ended) ~ .ev-date dd { color: var(--fill-black); } /* 活動已結束，日期變淡 */
+
+.ev-location { scroll-margin-top: 112px; }
+/* 作品名、「查看」：黑字＋點線底線，滑過變藍（樣式來自 css/style.css，這裡只蓋掉 .ev-main a 的藍色） */
+.ev-main .popup-character-link { color: inherit; }
+.ev-main .popup-character-link:hover { color: var(--fill-blue); }
+.ending-badge[hidden], .info-actions .ev-share[hidden] { display: none; }
+.ev-works-toggle { background: none; border: 0; padding: 0; font: inherit; color: var(--fill-blue); cursor: pointer; }
+
+/* 多地點分頁標籤：外觀同活動彈窗的 .events-city-tab（css/events.css） */
+.ev-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.ev-tab {
+  padding: 8px 12px; border: 1px solid var(--fill-gray-16); border-radius: 9999px;
+  background: var(--fill-white); color: var(--fill-black);
+  font-family: inherit; font-size: 12px; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ev-tab:hover { color: var(--fill-blue); }
+.ev-tab[aria-selected="true"] { background: var(--fill-blue); border-color: var(--fill-blue); color: var(--fill-white); font-weight: 500; }
+
+.ev-machines { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--fill-gray-16); }
+.ev-machines-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.ev-machines-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-main .ev-machine {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--fill-gray-16); border-radius: 8px;
+  background: var(--fill-white); color: var(--fill-black); font-size: 14px; font-weight: 500; text-decoration: none;
+}
+.ev-main .ev-machine:hover { border-color: var(--fill-blue); }
+.ev-machine .type-badge { padding: 4px; border-radius: 4px; align-self: center; }
+
+.ev-related ul { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } /* 間距跟區塊的 padding 一樣：16px，992px 以上兩個都是 20px */
+.ev-main .ev-related a { display: flex; flex-direction: column; gap: 8px; color: var(--fill-black); text-decoration: none; }
+/* 滑過時圖片在框內放大，效果同總覽頁的 .collage-card（css/events.css） */
+.ev-related-media { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: var(--fill-gray6); margin-bottom: 4px; }
+.ev-related-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s ease; }
+.ev-related a:hover .ev-related-media img { transform: scale(1.06); }
+.ev-related-title { font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.ev-related a:hover .ev-related-title { color: var(--fill-blue); }
+.ev-related-meta { font-size: 12px; line-height: 1.4; color: var(--fill-black); }
+
+/* 查看所有動漫活動：「更多動漫活動」區塊底部置中的實心按鈕，寬度＝文字＋左右各 24px（404／503 頁也用） */
+.ev-all { margin-top: 32px; text-align: center; }
+.ev-main .ev-all a,
+.ev-show-all {
+  display: inline-flex; vertical-align: top; align-items: center; justify-content: center;
+  box-sizing: border-box; height: 44px; padding: 0 24px; border-radius: 999px;
+  background: var(--fill-blue); color: var(--fill-white);
+  font-size: 14px; font-weight: 500; text-decoration: none; transition: background 0.18s;
+}
+@media (hover: hover) {
+  .ev-main .ev-all a:hover,
+  .ev-show-all:hover { background: color-mix(in srgb, var(--fill-blue) 80%, black); }
+}
+
+/* 作品頁／縣市頁（api/topic.js）：標題＋說明，下面每一區都是同一種淺藍卡片 */
+.ev-topic { padding-top: 8px; }
+html:has(.ev-topic) { overflow-anchor: none; } /* 關掉瀏覽器的捲動錨定：展開清單時它會讓按鈕留在原位，畫面反而跳過新出現的活動 */
+.ev-main.ev-topic h1 { font-size: 20px; }
+.ev-topic-intro { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--fill-gray-64); }
+/* 活動頁、縣市頁底部的作品／縣市標籤，數字是目前的活動數 */
+.ev-topics { margin-top: 40px; }
+.ev-topics ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.ev-main .ev-topics a {
+  display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 40px; padding: 8px 12px;
+  border: 1px solid var(--fill-gray-16); border-radius: 999px; background: var(--fill-white); color: var(--fill-black);
+  font-size: 14px; font-weight: 400; line-height: 1.4; text-decoration: none; transition: color 0.18s;
+}
+.ev-topics a span { color: var(--fill-blue); font-family: 'Space Mono', monospace; font-weight: 700; }
+@media (hover: hover) { .ev-main .ev-topics a:hover { color: var(--fill-blue); } }
+@media (min-width: 720px) { .ev-main .ev-topics a { min-height: 44px; padding: 8px 16px; } }
+.ev-extra[hidden] { display: none; }
+.ev-show-all { display: flex; margin: 32px auto 0; border: 0; font-family: inherit; cursor: pointer; } /* 外觀同「查看所有動漫活動」（上方 .ev-all a） */
+/* 連到機台頁的卡片：白底灰框，跟上下的淺藍活動區塊區分開 */
+.ev-main .ev-machines-link {
+  display: flex; align-items: center; gap: 16px; box-sizing: border-box; margin-top: 16px; padding: 16px;
+  border: 1px solid var(--fill-gray-16); border-radius: 16px; background: var(--fill-white);
+  color: var(--fill-black); text-decoration: none; transition: border-color 0.18s;
+}
+.ev-machines-photos { display: flex; flex: none; }
+.ev-machines-photos img { box-sizing: border-box; width: 48px; height: 48px; border-radius: 10px; }
+.ev-machines-photos img { object-fit: cover; border: 2px solid var(--fill-white); background: var(--fill-gray6); }
+.ev-machines-photos img + img { margin-left: -24px; }
+.ev-machines-photos img:nth-of-type(n+3) { display: none; } /* 手機最多疊 2 張，空間留給文字 */
+.ev-machines-icon { display: flex; color: var(--fill-orange); }
+.ev-machines-icon[hidden] { display: none; }
+.ev-machines-icon svg { width: 32px; height: 32px; }
+.ev-machines-text { flex: 1; min-width: 0; }
+.ev-machines-text b { display: block; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.ev-machines-text b span { display: inline-block; } /* 折行時從「抽卡機」前面折，不會只剩一個字 */
+.ev-machines-text > span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--fill-gray-64); }
+.ev-machines-arrow { flex: none; width: 24px; height: 24px; }
+@media (hover: hover) {
+  .ev-main .ev-machines-link:hover { border-color: var(--fill-blue); }
+  .ev-machines-link:hover b, .ev-machines-link:hover .ev-machines-arrow { color: var(--fill-blue); }
+}
+@media (min-width: 720px) {
+  .ev-machines-photos img { width: 64px; height: 64px; }
+  .ev-machines-icon svg { width: 40px; height: 40px; }
+  .ev-machines-photos img:nth-of-type(n+3) { display: block; }
+  .ev-machines-text b { font-size: 16px; }
+  .ev-machines-text > span { font-size: 14px; }
+}
+.ev-past li { opacity: 0.6; transition: opacity 0.18s; }
+.ev-past li:hover, .ev-past li:has(a:focus-visible) { opacity: 1; }
+
+.ev-message { padding-top: 64px; text-align: center; }
+.ev-message h1 { margin-bottom: 12px; }
+
+/* 404 頁（404.html）：兩個圓頭的「4」夾著 KADO 圖示 */
+.nf-code { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 20px; color: var(--fill-blue); }
+.nf-code svg { height: 80px; }
+.nf-code img { height: 92px; }
+.nf-links { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+.ev-main .nf-links a {
+  display: inline-flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 24px;
+  border: 1px solid var(--fill-gray-16); border-radius: 999px; background: var(--fill-white); color: var(--fill-black);
+  font-size: 14px; font-weight: 500; text-decoration: none; transition: color 0.18s;
+}
+@media (hover: hover) {
+  .ev-main .nf-links a:hover { color: var(--fill-blue); }
+}
+.ev-message .ev-related { margin-top: 48px; text-align: left; }
+#nfEvents[hidden] { display: none; }
+.nf-sk-line { display: block; width: 90%; height: 16px; margin-top: 8px; border-radius: 6px; }
+.nf-sk-line:last-child { width: 60%; }
+@media (min-width: 720px) { #nfEvents li:nth-child(4) { display: none; } }
+
+@media (min-width: 720px) {
+  .ev-article { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  .ev-related ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 992px) {
+  .event-page header { padding: 0; }
+  .ev-main { padding: 12px 28px 92px; } /* 下方 92px＝按鈕離畫面底 24px＋按鈕 52px＋間距 16px */
+  .ev-main.ev-message { padding-top: 72px; }
+  .ev-toolbar + .ev-main.ev-message { padding-top: 40px; }
+  .ev-article, .ev-related, .ev-main .ev-machines-link { padding: 20px; }
+  .ev-related ul { gap: 20px; }
+  .ev-related, .ev-main .ev-machines-link { margin-top: 20px; } /* 區塊之間 */
+}
+
+/* 機台地點頁（api/place.js），一次看一台：
+   - 手機：店家資訊一張卡片，機台一張卡片（切換列可左右滑 → 資訊 → 圖片）
+   - 平板以上：合成一張卡片，左邊是選到的那台（圖片 → 資訊），右邊是店家資訊 → 全部機台
+   - 只有一台的店（.pl-single）：機台資訊直接接在店家資訊裡，不論寬度都是一張卡片
+   機台切換列沿用 css/style.css 的 .modal-works */
+.pl-single { padding: 16px; border-radius: 16px; background: var(--fill-blue-8); }
+.pl-single .pl-head { padding: 0; background: none; }
+/* 屬於某檔活動的店名是連到活動頁的連結，外觀同地圖詳情的標題（css/style.css 的 .event-title-link） */
+.pl-head .event-title-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+@media (hover: hover) { .pl-head .event-title-link:hover { color: var(--fill-blue); } }
+.pl-head .info-list { margin-top: 12px; }
+.ev-main .pl-machines h2 { margin-bottom: 12px; }
+/* 卡片借用 .ev-related 的底色，蓋回它給活動卡片連結的樣式 */
+.ev-main .pl-machines .popup-character-link { display: inline; color: inherit; text-decoration: underline dotted; }
+.ev-main .pl-machines .popup-character-link:hover { color: var(--fill-blue); }
+.pl-machine { display: grid; gap: 24px; align-items: start; }
+.pl-machine[hidden] { display: none; }
+.pl-machines .modal-works-wrap { margin-bottom: 16px; }
+.pl-machines .modal-works-nav-btn:disabled { visibility: hidden; } /* 捲到底的那一側不顯示，才不會蓋到標籤 */
+.pl-report { display: flow-root; min-height: 52px; } /* 按鈕由 place-page.js 補上，先留位置（上間距 16px＋按鈕 36px，見 style.css 的 .popup-report-group），下面的圖片才不會跳 */
+.pl-machine .ev-images img { cursor: zoom-in; }
+.pl-noimg { display: none; } /* 沒有圖片的機台：手機直接省略，平板以上左欄才需要佔位 */
+@media (min-width: 720px) {
+  .pl-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 32px;
+    padding: 16px; border-radius: 16px; background: var(--fill-blue-8);
+  }
+  .pl-layout .pl-head { grid-column: 2; grid-row: 1; display: block; padding: 0; background: none; }
+  .pl-machines { display: contents; } /* 讓左欄和切換列直接排進 .pl-layout */
+  .pl-panels .pl-info { order: 1; } /* 圖片在上、資訊在下 */
+  .pl-pick { grid-column: 2; grid-row: 2; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--fill-gray-16); }
+  .ev-main .pl-machines h2 { font-size: 14px; }
+  .pl-machines .modal-works-wrap { margin: 0; padding: 0; }
+  .pl-machines .modal-works { flex-wrap: wrap; overflow: visible; }
+  .pl-machines .work-chip { max-width: 100%; white-space: normal; }
+  .pl-noimg {
+    display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border-radius: 16px;
+    background: var(--fill-gray6); font-size: 14px; color: var(--fill-gray-64);
+  }
+  /* 機台很多、右欄很長時，左欄停在畫面上。top＝固定的頂列高度＋16px；左欄比畫面高時由 place-page.js 改小，才捲得到底部 */
+  .pl-panels, .pl-single > :not(.pl-head) { grid-column: 1; grid-row: 1 / 3; align-self: start; position: sticky; top: 136px; }
+}
+@media (min-width: 992px) {
+  .pl-layout { padding: 20px; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); } /* 圖片那欄窄一點，直式海報才不會太高 */
+  .pl-panels, .pl-single > :not(.pl-head) { top: 151px; }
+}
+
+/* 機台作品頁（api/_lib/work-page.js）：依縣市分組，卡片沿用 css/style.css 的 .loc-card-grid，這裡只排版 */
+.wk-types { white-space: nowrap; } /* 折行時整組一起換行，不會拆開「抽卡機 / 相卡機」 */
+.wk-page .info-actions svg { width: 16px; height: 16px; }
+.wk-places { margin-top: 32px; }
+.wk-page .wk-city { margin: 32px 0 16px; }
+.wk-page .wk-city:first-child { margin-top: 0; }
+/* 點說明裡的縣市跳到那一區：停在固定頂列下方 16px */
+.wk-page .wk-city { scroll-margin-top: 136px; }
+@media (min-width: 992px) { .wk-page .wk-city { scroll-margin-top: 151px; } }
+@media (prefers-reduced-motion: no-preference) { html:has(.wk-page) { scroll-behavior: smooth; } }
+.wk-city span { margin-left: 8px; color: var(--fill-blue); font-family: 'Space Mono', monospace; }
+.wk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 16px; list-style: none; } /* 間距跟頁面左右留白一樣 */
+@media (min-width: 992px) { .wk-list { gap: 20px; } }
+.wk-list .loc-card-grid { min-width: 0; }
+.wk-list .card-name-link { color: inherit; }
+.wk-list .card-tags .tag-work { flex: 0 1 auto; white-space: normal; } /* 名稱很長的單一系列在標籤內折行，不超出卡片 */
+.wk-list .card-works { margin-bottom: -2px; padding-bottom: 2px; } /* 標籤高度有小數，捲動容器會切掉底邊框線 */
+.wk-list .btn-expand { text-decoration: none; }
+.wk-list .ending-badge[hidden] { display: none; }

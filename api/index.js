@@ -19,12 +19,14 @@
 
 const fs = require('fs');
 const path = require('path');
+const { fetchMachines } = require('./_lib/events.js');
+const { buildPlaces, findPlace, machinePath } = require('./_lib/places.js');
 
 const SITE_URL = 'https://kadotw.app';
-const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/og.png`; // a：grid 檢視（含搜尋結果）預設圖
-const MAP_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/map-og.png`; // b：map 檢視（含搜尋結果）預設圖
-const TITLE = 'KADO！抽卡機在哪';
-const DESCRIPTION = '動漫抽卡機、相卡機機台，持續更新中！';
+const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/og.jpg`; // a：grid 檢視（含搜尋結果）預設圖
+const MAP_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/map-og.jpg`; // b：map 檢視（含搜尋結果）預設圖
+const TITLE = 'KADO！台灣抽卡機、相卡機在哪';
+const DESCRIPTION = '全台動漫抽卡機、相卡機地圖：查哪裡有機台、有哪些作品，可用縣市、作品、店名搜尋，並提供地址、圖片與期間限定資訊，持續更新中！';
 
 // 跟 js/main.js / api/share.js 的 SHEET_CSV_URL 是同一份，三邊各自獨立宣告
 // （CommonJS serverless function 跟前端 ES Module 沒辦法互相 import）
@@ -96,7 +98,7 @@ function buildOgTags(ogImageUrl) {
   <meta property="og:image:height" content="630">
   <meta property="og:url" content="${SITE_URL}/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="${TITLE}">
+  <meta property="og:site_name" content="KADO！動漫活動・抽卡機">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${TITLE}">
   <meta name="twitter:description" content="${DESCRIPTION}">
@@ -107,6 +109,20 @@ function buildOgTags(ogImageUrl) {
 module.exports = async function handler(req, res) {
   const id = req.query.id || '';
   const isMapView = req.query.view === 'map';
+
+  // 列表模式的單台連結（/?id=永久ID）現在有自己的地點頁，轉過去並選到那一台；地圖模式的照舊留在首頁開地圖。
+  // 找不到或抓不到資料就照常回首頁，由 js/core/main.js 處理
+  if (id && !isMapView) {
+    const machines = await fetchMachines(5000);
+    const found = machines && findPlace(buildPlaces(machines), String(id));
+    if (found && found.machine) {
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=3600');
+      res.setHeader('Location', machinePath(found.place, found.machine));
+      res.status(302).send('');
+      return;
+    }
+  }
+
   const ogImageUrl = await getShareImageUrl(id, isMapView);
 
   const htmlPath = path.join(process.cwd(), 'app.html');

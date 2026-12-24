@@ -6,19 +6,40 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KADO!｜動漫快閃店・展覽・CAFÉ・特典活動情報</title>
-  <meta name="description" content="動漫快閃店、展覽、CAFÉ / 餐廳 、特典活動、路跑、聯名活動、音樂會 / 演唱會、實境解謎，持續更新中！">
+  <title>KADO！台灣動漫快閃店・主題餐廳 / 咖啡廳・特典活動・展覽</title>
+  <meta name="description" content="全台動漫活動整理：快閃店、展覽、主題餐廳、特典活動、聯名活動、演唱會等，可用作品、縣市、日期查詢，並提供地址與活動期間，持續更新中！">
 
   <!-- Google tag (gtag.js) -->
   <script>
    window.dataLayer = window.dataLayer || [];
    function gtag(){dataLayer.push(arguments);}
    gtag('js', new Date());
-   gtag('config', 'G-NGGBNKBJB9');
-   // 延後載入 gtag.js（約 380ms 主執行緒時間）：第一次互動（點擊／按鍵／捲動／觸控）或頁面載入完 3 秒後，先到先載入。
-   // 上面的 gtag() 呼叫都先排進 dataLayer 佇列，gtag.js 載入後會依序補送，事件不會遺失；
-   // 只有「3 秒內就離開、也沒互動」的造訪不會被 GA 記錄。
+   gtag('config', 'G-NGGBNKBJB9', { content_group: 'events_page' });
+   // js_error：只記自己網域的程式（略過瀏覽器外掛與第三方），同一則不重複，每頁最多 3 筆。四份 GA 片段要一起改
    (function () {
+     var seen = [];
+     function report(message, file) {
+       message = String(message).slice(0, 100);
+       if (seen.length >= 3 || seen.indexOf(message + file) >= 0) return;
+       seen.push(message + file);
+       gtag('event', 'js_error', { error_message: message, error_file: file.slice(0, 100) });
+     }
+     function own(url) { return String(url || '').indexOf(location.origin + '/') === 0; }
+     function short(url) { return url.slice(location.origin.length).split('?')[0]; }
+     addEventListener('error', function (e) {
+       if (e.target && e.target.tagName === 'SCRIPT') { if (own(e.target.src)) report('script load failed', short(e.target.src)); return; }
+       if (e.message && own(e.filename)) report(e.message, short(e.filename) + ':' + e.lineno);
+     }, true);
+     addEventListener('unhandledrejection', function (e) {
+       var stack = String((e.reason && e.reason.stack) || '');
+       if (stack.indexOf(location.origin + '/') >= 0) report((e.reason && e.reason.message) || e.reason, 'promise');
+     });
+   })();
+   // 延後載入 gtag.js（約 380ms 主執行緒時間）：第一次互動（點擊／按鍵／捲動／觸控）或頁面載入完、瀏覽器閒下來時（最多再等 1 秒），先到先載入。
+   // 上面的 gtag() 呼叫都先排進 dataLayer 佇列，gtag.js 載入後會依序補送；
+   // gtag.js 還沒載完就換頁，佇列會跟著消失（page_view 也是），所以不要再往後延。
+   (function () {
+     if (location.hostname !== 'kadotw.app') return; // 本機與預覽網址不送 GA；換網域時這裡要一起改
      var loaded = false;
      var evs = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
      function load() {
@@ -31,7 +52,7 @@
        document.head.appendChild(s);
      }
      evs.forEach(function (e) { addEventListener(e, load, { capture: true, passive: true, once: true }); });
-     addEventListener('load', function () { setTimeout(load, 3000); });
+     addEventListener('load', function () { window.requestIdleCallback ? requestIdleCallback(load, { timeout: 1000 }) : setTimeout(load, 200); });
    })();
   </script>
 
@@ -58,8 +79,38 @@
   <link rel="preconnect" href="https://wsrv.nl" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/events.css" />
+  <!-- 開場畫面（樣式見 style.css「開場畫面」；app.html／events-app.html 兩份要一致）：
+       同一個分頁只在剛進網站時出現一次，站內換頁、重新整理都不再出現。
+       資料回來時由 main.js／events.js 呼叫 __hideSplash()；最多蓋 3 秒，慢的話先露出骨架卡片 -->
+  <script>
+    (function () {
+      var root = document.documentElement, shownAt = 0, done = false;
+      window.__hideSplash = function () {};
+      try {
+        var seen = sessionStorage.getItem('kado_splash') || document.referrer.indexOf(location.origin + '/') === 0;
+        sessionStorage.setItem('kado_splash', '1');
+        if (seen) return;
+      } catch (e) { return; } // 不能用 sessionStorage 就不顯示，避免每一頁都出現
+      root.classList.add('splash-on');
+      document.addEventListener('animationstart', function (e) {
+        if (e.animationName === 'splash-logo-in') shownAt = Date.now();
+      });
+      function hide() {
+        root.classList.add('splash-out');
+        setTimeout(function () { root.classList.remove('splash-on', 'splash-out'); }, 300); // 等 CSS 淡出結束
+      }
+      window.__hideSplash = function () {
+        if (done) return;
+        done = true;
+        // logo 已經出現的話至少停 0.6 秒，才不會閃一下；還沒出現就直接收掉
+        setTimeout(hide, shownAt ? Math.max(0, 600 - (Date.now() - shownAt)) : 0);
+      };
+      setTimeout(window.__hideSplash, 3000);
+    })();
+  </script>
 </head>
 <body class="events-standalone">
+  <div class="splash" role="status"><span class="sk-sr">載入中…</span><div class="splash-logo"></div></div>
 
   <!-- 手機版滑動隱藏/顯示範圍與踩坑，見 CLAUDE.md「#eventsTopBar 的實際範圍與踩過的坑」 -->
   <div class="top-bar" id="eventsTopBar">
@@ -69,7 +120,7 @@
   <header>
     <a class="logo events-logo-link" href="/" aria-label="回到 KADO 首頁">
       <picture><source media="(min-width: 992px)" srcset="images/logo-stacked.svg" /><img class="logo-icon" src="images/logo.svg" width="216" height="64" alt="" /></picture>
-      <h1 class="visually-hidden">KADO！<span>抽卡機在哪</span></h1>
+      <h1 class="visually-hidden">KADO！台灣動漫活動：快閃店、主題餐廳 / 咖啡廳、特典活動、展覽</h1>
     </a>
     <div class="header-right" data-nosnippet>
       <div class="header-info" id="lastUpdated"></div>
@@ -311,6 +362,7 @@
   <script type="module" src="js/pages/events/events-header.js"></script>
   <script type="module" src="js/shared/changelog.js"></script>
   <script type="module" src="js/shared/back-to-top.js"></script>
+  <script type="module" src="js/shared/logo-hover.js"></script>
   <script type="module" src="js/shared/visitor.js"></script>
   <script type="module" src="js/pages/events/events.js"></script>
 </body>

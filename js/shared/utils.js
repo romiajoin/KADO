@@ -88,7 +88,7 @@ export function machineTypeClass(type) {
 // （原始 fill="#000000" 已比照專案 Icon 系統慣例改成 fill="currentColor"，尺寸縮小為 16px）
 export const BTN_EXPAND_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M312-312h132q15.3 0 25.65 10.29Q480-291.42 480-276.21t-10.35 25.71Q459.3-240 444-240H276q-15.3 0-25.65-10.35Q240-260.7 240-276v-168q0-15.3 10.29-25.65Q260.58-480 275.79-480t25.71 10.35Q312-459.3 312-444v132Zm336-336H516q-15.3 0-25.65-10.29Q480-668.58 480-683.79t10.35-25.71Q500.7-720 516-720h168q15.3 0 25.65 10.35Q720-699.3 720-684v168q0 15.3-10.29 25.65Q699.42-480 684.21-480t-25.71-10.35Q648-500.7 648-516v-132Z"/></svg>';
 
-// 分享按鈕圖示：main.js（機台 grid modal）／map.js（地圖詳情面板）／events.js（活動詳情 Modal）
+// 分享按鈕圖示：place-page.js（機台地點頁）／map.js（地圖詳情面板）／events.js（活動詳情 Modal）
 // 原本各自複製一份逐字元相同的 inline SVG 字串，改共用這裡一份。
 // 圖示來源：share_20dp_000000_FILL0_wght400_GRAD0_opsz20.svg
 // （原始 fill="#000000" 已比照專案 Icon 系統慣例改成 fill="currentColor"，尺寸縮小為 16px）
@@ -100,6 +100,35 @@ export const SHARE_BTN_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" heigh
 // 圖示來源：chevron_backward_20dp_000000_FILL0_wght400_GRAD0_opsz20.svg
 // （原始 fill="#000000" 已比照專案 Icon 系統慣例改成 fill="currentColor"，尺寸縮小為 14px）
 export const CAROUSEL_CHEVRON_ICON_SVG = '<svg class="carousel-chevron" xmlns="http://www.w3.org/2000/svg" height="14px" viewBox="0 -960 960 960" width="14px" fill="currentColor"><path d="m438-480 164 164q11 11 11 25.5T602-265q-11 11-25.5 11T551-265L361-455q-5-5-7.5-11.5T351-480q0-7 2.5-13.5T361-505l190-190q11-11 25.5-11t25.5 11q11 11 11 25.5T602-644L438-480Z"/></svg>';
+
+// Google Maps 按鈕圖示：桌機、手機地圖的機台詳情共用
+export const GMAPS_PIN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg>';
+
+// 詳情的資訊表格（樣式見 style.css 的 .info-list，跟活動頁 api/event.js 的 infoRow() 同一種結構）。
+// rows：[標籤, 內容 HTML]，沒有內容的列不輸出；標籤最長 4 個字
+export function infoListHtml(rows) {
+  const html = rows.filter(([, value]) => value).map(([label, value]) => `<div class="info-row"><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  return html ? `<dl class="info-list">${html}</dl>` : '';
+}
+
+// Google Maps 連結用的地址：試算表的地址多半已經從縣市開頭，有就不再加，避免變成「臺北市臺北市…」；沒有地址時用座標
+export function mapsQuery({ city = '', addr = '', lat, lng }) {
+  if (!addr) return `${lat},${lng}`;
+  const same = (s) => s.replace(/台/g, '臺');
+  return same(addr).startsWith(same(city)) ? addr : city + addr;
+}
+
+// 同一個地點「目前有幾部作品」：試算表一列是這家店的某部作品，不等於一台機器，所以算作品不算台數。都沒填作品時退回筆數
+export function worksCountText(locs) {
+  const works = new Set(locs.flatMap((l) => (l.character || '').split('、').map((s) => s.trim()).filter(Boolean)));
+  return works.size ? `${works.size} 部作品` : `${locs.length} 筆`;
+}
+
+// 「50/2」→「50 元 / 2 張」，規則同 api/place.js 的 formatPerDraw()
+export function formatPerDraw(text) {
+  if (!text) return '';
+  return /^\d+$/.test(text) ? `${text} 元` : text.replace(/(\d+)\s*\/\s*(\d+)/g, '$1 元 / $2 張');
+}
 
 // 關閉按鈕圖示：map.js（地圖詳情面板／cluster popup 關閉鈕）共用這一份；
 // 其餘關閉鈕（.grid-modal-close／.filter-sheet-close／.changelog-close／
@@ -177,6 +206,23 @@ export function driveUrlToImage(url, width = 800) {
     return url.replace('/upload/', `/upload/c_limit,w_${width},q_auto,f_auto/`);
   }
   return proxyImageUrl(url, width);
+}
+
+// 這次造訪是怎麼來的，給「網址帶狀態被打開」類的 GA 事件當 entry 參數：
+// share＝分享連結（帶 utm_source=share）／internal＝站內點過來、上一頁或重新整理／other＝其他（搜尋引擎、書籤、別人複製網址列）。
+// 載入時就先算好，因為網址列之後會被搜尋、篩選改寫
+export const VISIT_ENTRY = (() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  if (nav && nav.type !== 'navigate') return 'internal';
+  if (new URLSearchParams(location.search).get('utm_source') === 'share') return 'share';
+  return document.referrer.startsWith(`${location.origin}/`) ? 'internal' : 'other';
+})();
+
+// 分享出去的網址加上來源標記（utm），GA 的流量來源才看得出有多少人是從分享點進來的。
+// medium：從哪裡按的分享。要插在 # 前面，否則會變成錨點的一部分
+export function withShareUtm(url, medium) {
+  const [base, hash] = url.split('#');
+  return `${base}${base.includes('?') ? '&' : '?'}utm_source=share&utm_medium=${medium}${hash ? `#${hash}` : ''}`;
 }
 
 // 「最後更新」時間戳處理：main.js（機台頁）／events-header.js（活動頁）都要拿機台分頁 R 欄
@@ -270,7 +316,7 @@ export function haversineKm(lat1, lng1, lat2, lng2) {
 }
 
 // =============================================
-// 📣 機台狀態回報（「這台還在／不在了」按鈕，grid modal／地圖詳情面板共用）
+// 📣 機台狀態回報（「這台還在／不在了」按鈕，地點頁／地圖詳情共用）
 // 一鍵送出、刻意不做表單——痛點是「懶得填表單」，多一步都會流失。
 // 本機用 localStorage 記「這台機台最近回報過」防止同一瀏覽器短時間內重複回報；
 // 資料實際寫進 Cloudflare Worker 的 KV（跟 visitor-counter 共用同一支 worker，見
@@ -330,7 +376,7 @@ function hasSingleEdition(loc) {
   return parts.length <= 1; // 沒填（0 個）視為單一／不限定，一樣顯示；只有填了 2 個以上才隱藏
 }
 
-// grid modal（main.js openGridModal()）／地圖詳情面板（map.js buildDetailContentHtml()）共用：
+// 地點頁（place-page.js）／地圖詳情（map.js、map-mobile.js）共用：
 // 回傳 .popup-actions 下方那排回報按鈕的 HTML。系列欄位填了 2 個以上（多系列聯名）才完全不顯示
 // （見上方 hasSingleEdition() 註解，沒填欄位一樣顯示）；已經在防重複窗口內回報過的話，顯示已回報
 // 文字，不重複顯示按鈕（避免看起來像可以一直點）。
@@ -350,7 +396,7 @@ export function machineReportButtonsHtml(loc, source) {
 }
 
 // 實際送出：本機立刻標記已回報（樂觀更新，呼叫端不等這支 promise 就能馬上換按鈕文字），
-// 背景打 Worker、失敗也不用管使用者——這本來就是「順手回報」的低風險小功能，
+// 背景打 Worker、失敗不告知使用者（只送 GA 的 machine_report_error 讓管理者知道）——這本來就是「順手回報」的低風險小功能，
 // 不值得為了失敗重試/告知使用者增加複雜度，Worker 那邊沒收到，之後使用者路過還會再報一次。
 // extra（permId／venue／machineType／character／edition）是選填的補充資訊，讓 Worker 發的 Discord 通知可以更詳細
 // （附機台類型、場地、指回這台機台的永久連結），缺其中任何一項也不影響回報本身送出。
@@ -364,7 +410,33 @@ export function submitMachineReport(machineId, machineName, type, source, extra 
       permId: extra.permId || '', venue: extra.venue || '', machineType: extra.machineType || '',
       character: extra.character || '', edition: extra.edition || '',
     }),
-  }).catch(() => {});
+  }).then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }).catch((err) => {
+    gtag('event', 'machine_report_error', {
+      machine_id: machineId, perm_id: extra.permId || null, report_type: type, source,
+      error_message: String(err && err.message).slice(0, 100), device: getDeviceType(),
+    });
+  });
+}
+
+// 回報按鈕與回報確認文字裡「回報表單」連結的點擊處理，地圖詳情（main.js）與地點頁（place-page.js）共用；處理掉了就回傳 true。
+// 樂觀更新：點下去立刻把整組按鈕換成「已回報」文字，不等 API 回應。
+// 「回報表單」是原生 <a target="_blank">，這裡只送 GA；跟其他「回報表單」連結共用 report_click，靠 source 區分
+export function handleMachineReportClick(e) {
+  const formLink = e.target.closest('[data-report-form-link]');
+  if (formLink) {
+    gtag('event', 'report_click', { source: formLink.dataset.source, device: getDeviceType() });
+    return true;
+  }
+  const btn = e.target.closest('[data-machine-report]');
+  if (!btn) return false;
+  const { machineId, machineName, reportType, source, permId, venue, machineType, machineCharacter, machineEdition } = btn.dataset;
+  submitMachineReport(machineId, machineName, reportType, source, { permId, venue, machineType, character: machineCharacter, edition: machineEdition });
+  gtag('event', 'machine_report', { machine_id: machineId, perm_id: permId || null, report_type: reportType, source, device: getDeviceType() });
+  const group = btn.closest('[data-report-group]');
+  if (group) group.outerHTML = `<div class="popup-report-group popup-report-done">${machineReportedText(reportType)}</div>`;
+  return true;
 }
 
 // =============================================

@@ -24,11 +24,11 @@ function hideBar() {
 }
 
 // 量測 #eventsTopBar 實際高度，寫進 CSS variable 給 .events-page-body 當
-// padding-top 用，避免內容一開始被固定定位的 top bar 蓋住。只有 mobile 才需要
-// 這個空間（桌機 #eventsTopBar 本來就是一般文件流，不用補 padding）。
+// padding-top 用，避免內容一開始被 top bar 蓋住。手機三種檢視都用（top bar 是固定定位）；
+// 桌機只有總覽的拼貼格狀、列表用（內容從毛玻璃頂列後面捲過，見 css/events.css）。
 function updateTopBarHeight() {
   if (!topBar) return;
-  const h = isMobile() ? topBar.getBoundingClientRect().height : 0;
+  const h = topBar.getBoundingClientRect().height;
   document.documentElement.style.setProperty('--events-top-bar-height', h + 'px');
 }
 

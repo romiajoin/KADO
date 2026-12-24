@@ -14,6 +14,7 @@ import { isMobileFilterLayout, closeMobileFilterSheet, closeDesktopPanels } from
 import { currentFiltered, setCurrentFiltered } from '../../core/main.js';
 import { map, renderMapLocations } from '../../ui/map.js';
 import { createSortWidget } from '../../ui/sort-widget.js';
+import { returnState } from './return-state.js';
 
 // =============================================
 // 🔽 排序設定（結束日期 / 距離）
@@ -28,7 +29,9 @@ const SORT_OPTIONS = [
   { key: 'distance_desc', label1: '距離', label2: '遠到近', text: '距離：遠到近', isDistance: true },
 ];
 
-export let sortState = 'end_date_asc'; // default
+// 預設結束日近到遠；從地點頁按上一頁回來時沿用原本的排序（距離排序要重新定位，不沿用）
+const initialKey = SORT_OPTIONS.find((o) => o.key === returnState?.sort && !o.isDistance)?.key || 'end_date_asc';
+export let sortState = initialKey;
 export let userCoords = null; // { lat, lng }，成功定位後才有值
 
 // =============================================
@@ -36,7 +39,7 @@ export let userCoords = null; // { lat, lng }，成功定位後才有值
 // =============================================
 const widget = createSortWidget({
   options: SORT_OPTIONS,
-  initialKey: 'end_date_asc',
+  initialKey,
   sheetOverlayId: 'sortSheetOverlay',
   sheetHintId: 'sortSheetHint',
   sheetOptionsId: 'sortSheetOptions',

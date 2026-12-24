@@ -1,6 +1,8 @@
 // api/event-share.js
 //
 // 專門給社群平台的爬蟲（LINE / Threads / Discord）讀取活動分享連結時看到的內容。
+// 現在的分享鈕改用活動頁網址（/events/<永久ID>，見 api/event.js），這支只保留給以前分享出去的舊連結。
+//
 // 這些爬蟲不會執行 JavaScript，只會讀 <head> 裡寫死的 og:title / og:image。
 //
 // 是 api/share.js（機台分享）的活動版對照組：活動地點現在也有 O 欄永久ID
@@ -19,13 +21,13 @@ const SITE_URL = 'https://kadotw.app';
 // 跟 api/events.js 的四張預設圖是同一份，各自獨立宣告：
 //   c＝總覽·拼貼格（也是不認得 from 值時的最終 fallback）　d＝總覽·列表
 //   e＝月曆（events-bar）　f＝day-events-panel（events-card）
-const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/event-og.png`; // c
-const LIST_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-list-og.png`; // d
-const CALENDAR_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-calendar-og.png`; // e
-const DAY_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-day-og.png`; // f
+const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/event-og.jpg`; // c
+const LIST_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-list-og.jpg`; // d
+const CALENDAR_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-calendar-og.jpg`; // e
+const DAY_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/events-day-og.jpg`; // f
 
-const TITLE = 'KADO!｜動漫快閃店・展覽・CAFÉ・特典活動情報';
-const DESCRIPTION = '動漫快閃店、展覽、CAFÉ / 餐廳 、特典活動、路跑、聯名活動、音樂會 / 演唱會、實境解謎，持續更新中！';
+const TITLE = 'KADO！台灣動漫快閃店・主題餐廳 / 咖啡廳・特典活動・展覽';
+const DESCRIPTION = '全台動漫活動整理：快閃店、展覽、主題餐廳、特典活動、聯名活動、演唱會等，可用作品、縣市、日期查詢，並提供地址與活動期間，持續更新中！';
 
 // 跟 js/events-data.js 的 EVENTS_SHEET_CSV_URL 是同一份，兩邊各自獨立宣告
 // （一個是 ES Module 給前端用，一個是這支 CommonJS serverless function，無法互相 import）
@@ -132,6 +134,8 @@ module.exports = async function handler(req, res) {
   const targetUrl = (info.status === 'matched' || info.status === 'fetch-error')
     ? `${SITE_URL}/events?event=${encodeURIComponent(id)}${backgroundParamsFor(from)}`
     : `${SITE_URL}/events`;
+  // 真人實際前往的網址加上來源標記，GA 才看得出是從分享進來的；og:url 維持乾淨的網址
+  const landingUrl = `${targetUrl}${targetUrl.includes('?') ? '&' : '?'}utm_source=share&utm_medium=events_old_link`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
@@ -149,15 +153,15 @@ module.exports = async function handler(req, res) {
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="${targetUrl}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="KADO！抽卡機在哪">
+<meta property="og:site_name" content="KADO！動漫活動・抽卡機">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${TITLE}">
 <meta name="twitter:description" content="${DESCRIPTION}">
 <meta name="twitter:image" content="${ogImageUrl}">
-<script>location.replace(${JSON.stringify(targetUrl)});</script>
+<script>location.replace(${JSON.stringify(landingUrl)});</script>
 </head>
 <body>
-<p>正在前往 <a href="${targetUrl}">${TITLE}</a>...</p>
+<p>正在前往 <a href="${landingUrl.replace(/&/g, '&amp;')}">${TITLE}</a>...</p>
 </body>
 </html>`);
 };

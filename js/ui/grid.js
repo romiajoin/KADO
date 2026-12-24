@@ -1,19 +1,17 @@
 // =============================================
 // grid.js — 格狀列表渲染 + 排序邏輯（結束日期 / 距離）
 // 拆分階段二：這塊算「次獨立」——會讀 sort.js 的 sortState／userCoords，
-// 也會呼叫 main.js 的 openGridModal（driveUrlToImage 已搬到 utils.js），
-// 但不會回頭呼叫地圖或篩選 UI 的任何東西，依賴方向大致單向。
+// 但不會回頭呼叫 main.js、地圖或篩選 UI 的任何東西，依賴方向大致單向。
 //
 // 註：applyFilters／syncCount／trackFilterResult／handleSearch 這幾個「重新計算＋觸發地圖同步」
 // 的協調邏輯，因為牽動 map／sheet 狀態太深，這階段先留在 main.js，之後視情況再決定要不要獨立成
 // core.js。
 // =============================================
 
-import { getDeviceType, driveUrlToImage, getEndDate, getStartDate, getEndingBadge, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG } from '../shared/utils.js';
-import { openGridModal } from '../core/main.js';
+import { getDeviceType, getEndDate, getStartDate, getEndingBadge, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, mapsQuery } from '../shared/utils.js';
+import { saveReturnState } from '../pages/machines/return-state.js';
 import { sortState, userCoords } from '../pages/machines/sort.js';
-// getEndingBadge 沿用自 utils.js（events.js 也要用，見 utils.js 開頭的說明），
-// 這裡重新 export 一次，main.js 既有的 `import { getEndingBadge } from './grid.js'` 才不用跟著改。
+// getEndingBadge 沿用自 utils.js，這裡重新 export 一次給 map.js 用
 export { getEndingBadge };
 
 
@@ -28,6 +26,12 @@ export { getEndingBadge };
     const GRID_CHUNK = 40;
     let gridRenderToken = 0;
     let gridObserver = null;
+    let appendNext = null; // 補下一批卡片；全部畫完時是 null
+    export function appendMoreCards() {
+      if (!appendNext) return false;
+      appendNext();
+      return true;
+    }
 
     function scheduleIdle(fn) {
       if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 500 });
@@ -36,6 +40,7 @@ export { getEndingBadge };
 
     // 同名稱＋同期間限定＋同場地的機台併成一張卡（例：同一個聖誕城裡 6 個作品）。
     // 常態機（沒有期間限定）也併：名稱＋場地相同、且都沒有期間限定。沒填場地時改用城市＋地址比對；組別出現的位置以第一台為準，所以不影響排序結果。
+    // 一張卡片對應一個地點頁（/places/…），分組規則跟 api/_lib/places.js 的 buildPlaces() 要一致。
     export function groupLocations(list) {
       const out = [];
       const map = new Map();
@@ -59,6 +64,7 @@ export { getEndingBadge };
     export function renderGrid(rawData) {
       const data = groupLocations(rawData);
       const token = ++gridRenderToken;
+      appendNext = null;
       if (gridObserver) { gridObserver.disconnect(); gridObserver = null; }
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
@@ -83,6 +89,7 @@ export { getEndingBadge };
         if (token !== gridRenderToken) return; // 期間又重新渲染了，放棄這一輪
         appendRange(offset, offset + GRID_CHUNK);
         offset += GRID_CHUNK;
+        if (offset >= data.length) appendNext = null;
         if (gridObserver) {
           gridObserver.disconnect();
           if (offset < data.length && grid.lastElementChild) gridObserver.observe(grid.lastElementChild);
@@ -91,6 +98,7 @@ export { getEndingBadge };
         }
       };
 
+      appendNext = appendChunk;
       if ('IntersectionObserver' in window) {
         // 最後一張卡片進入「捲動容器底部往下 1200px」的範圍就補下一批
         gridObserver = new IntersectionObserver((entries) => {
@@ -105,42 +113,11 @@ export { getEndingBadge };
 
     function buildGridCard(loc, i, group) {
       {
-        const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.city + loc.addr)}`;
-        const imgs = loc.image
-          ? loc.image.split(',').map(s => driveUrlToImage(s.trim())).filter(Boolean)
-          : [];
-
-        const cid = 'grid-c-' + i;
-        let imageHtml = '';
-        if (imgs.length === 1) {
-          imageHtml = `<div class="single-img-wrap"><img src="${imgs[0]}" data-lightbox="${imgs[0]}" loading="lazy" alt="${loc.name}"/></div>`;
-        } else if (imgs.length > 1) {
-          imageHtml = `
-            <div class="carousel-grid" id="${cid}" data-index="0" data-imgs='${JSON.stringify(imgs)}'>
-              <div class="carousel-grid-img-wrap">
-                <img src="${imgs[0]}" class="carousel-grid-img" data-lightbox="${imgs[0]}" loading="lazy" alt="${loc.name}"/>
-              </div>
-              <div class="carousel-controls-grid">
-                <button class="carousel-btn" data-grid-action="prev" data-grid-cid="${cid}" aria-label="上一張圖片">${CAROUSEL_CHEVRON_ICON_SVG}</button>
-                <span class="carousel-counter" style="color:var(--grey)">1 / ${imgs.length}</span>
-                <button class="carousel-btn carousel-btn-next" data-grid-action="next" data-grid-cid="${cid}" aria-label="下一張圖片">${CAROUSEL_CHEVRON_ICON_SVG}</button>
-              </div>
-            </div>`;
-        }
-
-        const hasDetail = loc.addr || loc.edition || loc.perDraw || loc.hours || loc.note || imgs.length > 0;
-        let detailHtml = '';
-        if (loc.addr) detailHtml += `<div class="detail-row"><span class="detail-text">${loc.city}${loc.addr}</span></div>`;
-        if (loc.hours) detailHtml += `<div class="detail-row"><span class="detail-text">${loc.hours}</span></div>`;
-        if (loc.edition || loc.perDraw) {
-          const t = [loc.edition ? `彈數：${loc.edition}` : '', loc.perDraw ? `一抽：${loc.perDraw}張` : ''].filter(Boolean).join('　');
-          detailHtml += `<div class="detail-row"><span class="detail-text">${t}</span></div>`;
-        }
-        if (loc.note) detailHtml += `<div class="detail-row"><span class="detail-text">備註：${loc.note}</span></div>`;
-        if (imageHtml) detailHtml += imageHtml;
-
+        // 用機台的永久 ID，伺服器會轉到那間店的地點頁並選到這一台：搜尋或篩選作品時，進去看到的就是那個作品
+        const placeHref = `/places/${encodeURIComponent(loc.permId)}`;
+        const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery(loc))}`;
         const card = document.createElement('div');
-        card.className = 'loc-card-grid';
+        card.className = 'loc-card-grid is-clickable';
         card.dataset.machineId = loc.id;
         const endingBadge = getEndingBadge(loc.limited);
         card.innerHTML = `
@@ -149,7 +126,7 @@ export { getEndingBadge };
             <div class="card-type-badges">${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}</div>
             ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
             </div>
-            <div class="card-name">${loc.name}</div>
+            <div class="card-name"><a class="card-name-link" href="${placeHref}">${loc.name}</a></div>
             ${loc.limited ? `<div class="card-limited">期間限定：${loc.limited}</div>` : ''}
             <div class="card-tags">
               ${loc.city ? `<span class="tag">${loc.city}</span>` : ''}
@@ -160,38 +137,23 @@ export { getEndingBadge };
           </div>
           <div class="card-actions">
             <a href="${googleMapsUrl}" target="_blank" class="btn-gmaps" data-gmaps-track data-machine-id="${loc.id}" data-source="grid"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-191q119-107 179.5-197T720-549q0-105-68.5-174T480-792q-103 0-171.5 69T240-549q0 71 60.5 161T480-191Zm-24.5 67.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-552Zm0 164q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> 在 Google Maps 查看 →</a>
-            ${hasDetail ? `<button class="btn-expand" type="button">詳情 ${BTN_EXPAND_ICON_SVG}</button>` : ''}
+            <button class="btn-expand" type="button">詳情 ${BTN_EXPAND_ICON_SVG}</button>
           </div>
         `;
 
-        if (hasDetail) {
-          const openDetail = function(target) {
-            const sel = target || loc;
-            const selImgs = sel === loc ? imgs
-              : (sel.image ? sel.image.split(',').map(u => driveUrlToImage(u.trim())).filter(Boolean) : []);
-            // GA: card_click
-            gtag('event', 'card_click', {
-              machine_id: sel.id,
-              machine_name: sel.name,
-              machine_type: sel.type,
-              source: 'grid',
-              device: getDeviceType(),
-            });
-            openGridModal(sel, selImgs, googleMapsUrl, 'grid_modal', group);
-          };
-          // 整張卡片都可以點擊展開詳情，「在 Google Maps 查看」連結是獨立操作，
-          // 點擊時要排除掉（不能讓卡片的 click handler 也跟著把詳情彈窗打開）。
-          card.classList.add('is-clickable');
-          card.addEventListener('click', function(e) {
-            if (e.target.closest('.btn-gmaps')) return;
-            openDetail();
+        // 整張卡片都可以點擊進地點頁；「在 Google Maps 查看」連結是獨立操作，要排除掉
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-gmaps')) return;
+          gtag('event', 'card_click', {
+            machine_id: loc.id, perm_id: loc.permId, machine_name: loc.name, machine_type: loc.type,
+            source: 'grid', device: getDeviceType(), transport_type: 'beacon',
           });
-          const btn = card.querySelector('.btn-expand');
-          btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            openDetail();
-          });
-        }
+          const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+          if (!newTab) saveReturnState(card, sortState);
+          if (e.target.closest('a[href]')) return; // 點在店名連結上，交給瀏覽器
+          if (newTab) window.open(placeHref, '_blank', 'noopener');
+          else location.href = placeHref;
+        });
 
         return card;
       }

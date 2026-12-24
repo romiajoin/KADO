@@ -1,13 +1,22 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/api/index" },
-    { "source": "/events", "destination": "/api/events" }
+    { "source": "/events", "destination": "/api/events" },
+    { "source": "/events/ip/:name", "destination": "/api/topic?kind=ip&name=:name" },
+    { "source": "/events/city/:name", "destination": "/api/topic?kind=city&name=:name" },
+    { "source": "/events/:id", "destination": "/api/event?id=:id" },
+    { "source": "/places/ip/:name", "destination": "/api/place?kind=ip&name=:name" },
+    { "source": "/places/:name", "destination": "/api/place?name=:name" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ],
   "redirects": [
     { "source": "/index.html", "destination": "/", "permanent": true },
     { "source": "/events.html", "destination": "/events", "permanent": true },
     { "source": "/app.html", "destination": "/", "permanent": true },
-    { "source": "/events-app.html", "destination": "/events", "permanent": true }
+    { "source": "/events-app.html", "destination": "/events", "permanent": true },
+    { "source": "/events/", "destination": "/events", "permanent": true },
+    { "source": "/places", "destination": "/", "permanent": false },
+    { "source": "/images/:name(og|map-og|event-og|events-list-og|events-calendar-og|events-day-og).png", "destination": "/images/:name.jpg", "permanent": true }
   ],
   "headers": [
     {

@@ -129,7 +129,7 @@ body.events-standalone {
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
-  padding: 0 16px 16px 16px;
+  padding: 0 20px 16px; /* 左右 20px：跟上一排的搜尋框、總覽／月曆切換對齊（css/style.css 桌機 .top-bar） */
 }
 
 .events-filter-row .filter-bar {
@@ -818,7 +818,10 @@ body.events-standalone {
 }
 
 .collage-card {
+  display: block;
   margin: 0;
+  color: inherit;
+  text-decoration: none;
   min-width: 330px;
   background: var(--fill-white);
   cursor: pointer;
@@ -965,6 +968,7 @@ body.events-standalone {
 @media (max-width: 991px) {
   .collage-list-grid {
     padding-top: 0;
+    gap: 16px; /* 跟左右 padding 一致 */
   }
 }
 
@@ -1038,8 +1042,8 @@ body.events-standalone {
        （360+20=380）。
      - .events-nav-group 是 .events-toolbar 唯一的 flex item，.events-toolbar
        沒有自己的 padding，但外層 .events-filter-row 本身的 padding-right 是
-       16px（不是 20px，見上面 .events-filter-row 規則），所以 margin-right
-       要扣掉這 16px，只設 364px（364+16=380）。
+       20px（見上面 .events-filter-row 規則），所以 margin-right
+       要扣掉這 20px，只設 360px（360+20=380）。
      三個算出來的總留白都是 380px，右邊界才會真的對齊。 */
   body.day-events-open .events-page-body {
     margin-right: 360px;
@@ -1048,7 +1052,7 @@ body.events-standalone {
     margin-right: 380px;
   }
   body.day-events-open .events-nav-group {
-    margin-right: 364px;
+    margin-right: 360px;
   }
 }
 
@@ -1164,6 +1168,38 @@ body.events-standalone {
   }
 }
 
+
+/* 桌機的總覽（拼貼格狀、列表）：頂列換成毛玻璃，內容從後面捲過（數值同活動頁的 .ev-toolbar）。月曆維持原本的版面。
+   - 內容區往上拉一個頂列的高度、再用 padding 補回來，沒捲動時的位置跟原本一樣
+   - 毛玻璃畫在 ::before，不能直接加在 #eventsTopBar：logo 和側欄連結是它裡面的 position: fixed，
+     backdrop-filter 會讓它們改以頂列定位而跑掉
+   - z-index 要比 .app-nav（600）高，不然 logo 會被側欄蓋住 */
+@media (min-width: 992px) {
+  body:has(#eventsCollageGrid:not([hidden]), #eventsCollageListWrap:not([hidden])) #eventsTopBar {
+    position: relative; z-index: 610;
+    background: none;
+  }
+  body:has(#eventsCollageGrid:not([hidden]), #eventsCollageListWrap:not([hidden])) #eventsTopBar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: rgba(255, 255, 255, 0.80);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+  /* 橫幅的 --fill-blue-8 是半透明的，底下墊白色，圖片才不會透出來 */
+  body:has(#eventsCollageGrid:not([hidden]), #eventsCollageListWrap:not([hidden])) #eventsTopBar .visitor-banner {
+    background: linear-gradient(var(--fill-blue-8), var(--fill-blue-8)), var(--fill-white);
+  }
+  body:has(#eventsCollageGrid:not([hidden]), #eventsCollageListWrap:not([hidden])) #eventsTopBar .collage-layout-btn:not(.active) { background: var(--fill-white); }
+  body:has(#eventsCollageGrid:not([hidden]), #eventsCollageListWrap:not([hidden])) .events-page-body { margin-top: calc(-1 * var(--events-top-bar-height, 175px)); }
+  .events-collage-grid {
+    padding-top: calc(8px + var(--events-top-bar-height, 175px));
+    scroll-padding-top: calc(8px + var(--events-top-bar-height, 175px)); /* 用 Tab 鍵移到卡片時不會被頂列蓋住 */
+  }
+  .collage-list-wrap {
+    padding-top: var(--events-top-bar-height, 175px);
+    scroll-padding-top: calc(8px + var(--events-top-bar-height, 175px));
+  }
+}
 
 @media (max-width: 991px) {
   .events-day-grid {
@@ -1288,3 +1324,6 @@ body.events-standalone {
 
   #eventsTopBar .events-weekday-row { grid-row: 5; margin: 0; }
 }
+
+/* 活動卡片改成真正的連結（/events/<永久ID>）：外觀不變，補上鍵盤焦點框 */
+.collage-card:focus-visible { outline: 2px solid var(--fill-blue); outline-offset: -2px; border-radius: 8px; }

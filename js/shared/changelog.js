@@ -16,7 +16,7 @@ let changelogData = null; // cache，同一次瀏覽不用重複打 fetch
 async function loadChangelog() {
   if (changelogData) return changelogData;
   try {
-    const res = await fetch('docs/changelog.json');
+    const res = await fetch('/docs/changelog.json');
     changelogData = await res.json();
   } catch (err) {
     console.error('更新日誌載入失敗：', err);

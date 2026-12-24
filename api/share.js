@@ -3,14 +3,14 @@
 // 專門給社群平台的爬蟲（LINE / Threads / Discord）讀取這個網址時看到的內容。
 // 這些爬蟲不會執行 JavaScript，只會讀 <head> 裡寫死的 og:title / og:image。
 //
-// 卡片內容固定：不管分享哪個機台，標題/描述/圖片都一樣，只有真人點進去
-// 跳轉的目標網址（/?id=xxx）會依機台不同。
+// 標題顯示店名；真人點進去時，列表模式分享的轉到地點頁（/places/…，api/place.js），
+// 地圖模式分享的（view=map）回到地圖並打開那一台。地點頁自己的分享按鈕不經過這裡，直接分享頁面網址。
 
 const SITE_URL = 'https://kadotw.app';
-const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/og.png`; // a：grid 檢視（含搜尋結果）預設圖
-const MAP_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/map-og.png`; // b：map 檢視（含搜尋結果）預設圖
-const TITLE = 'KADO！抽卡機在哪';
-const DESCRIPTION = '動漫抽卡機、相卡機機台，持續更新中！';
+const DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/og.jpg`; // a：grid 檢視（含搜尋結果）預設圖
+const MAP_DEFAULT_OG_IMAGE_URL = `${SITE_URL}/images/map-og.jpg`; // b：map 檢視（含搜尋結果）預設圖
+const TITLE = 'KADO！台灣抽卡機、相卡機在哪';
+const DESCRIPTION = '全台動漫抽卡機、相卡機地圖：查哪裡有機台、有哪些作品，可用縣市、作品、店名搜尋，並提供地址、圖片與期間限定資訊，持續更新中！';
 
 // 跟 js/main.js 的 SHEET_CSV_URL 是同一份，兩邊各自獨立宣告
 // （一個是 ES Module 給前端用，一個是這支 CommonJS serverless function，無法互相 import）
@@ -43,6 +43,8 @@ function pickShareImage(raw, isMapView) {
 // 支援上線前產生的舊格式分享連結。現在改成：只要不是永久ID比對成功，一律視為
 // 無效連結（不管是舊格式的 A 欄 ID、A 欄編號後來被改掉、還是根本不存在的 id），
 // 統一顯示預設圖、導回首頁，不再嘗試導去（可能對應到別台機器的）機台頁。
+
+const escapeHtml = (str) => str.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 跟 js/main.js 同一套解析規則（CommonJS 環境無法 import 那邊的 function，故重複一份）
 function parseCSVRow(row) {
@@ -79,7 +81,7 @@ async function getShareInfo(id, isMapView) {
     }
     const match = parsed.find(cols => cols[PERMANENT_ID_COL] === id);
     if (match) {
-      return { status: 'matched', imageUrl: pickShareImage(match[SHARE_IMAGE_COL], isMapView) };
+      return { status: 'matched', imageUrl: pickShareImage(match[SHARE_IMAGE_COL], isMapView), name: match[2] };
     }
     return { status: 'not-found', imageUrl: fallback };
   } catch (err) {
@@ -91,7 +93,6 @@ module.exports = async function handler(req, res) {
   const id = req.query.id || '';
   // 只白名單允許 view=map，其餘值一律忽略（避免把任意 query 原封轉發，保守一點）
   const isMapView = req.query.view === 'map';
-  const view = isMapView ? '&view=map' : '';
 
   const info = await getShareInfo(id, isMapView);
   const ogImageUrl = info.imageUrl;
@@ -100,8 +101,12 @@ module.exports = async function handler(req, res) {
   // （fetch-error 保守處理成可能有效，讓前端重新抓資料自己判斷，避免把暫時性
   // 網路問題誤判成連結失效）；確定找不到（not-found）或根本沒帶 id，一律導回首頁。
   const targetUrl = (info.status === 'matched' || info.status === 'fetch-error')
-    ? `${SITE_URL}/?id=${encodeURIComponent(id)}${view}`
+    ? `${SITE_URL}${isMapView ? `/?id=${encodeURIComponent(id)}&view=map` : `/places/${encodeURIComponent(id)}`}`
     : `${SITE_URL}/`;
+  // 真人實際前往的網址加上來源標記，GA 才看得出是從分享進來的；og:url 維持乾淨的網址
+  const landingUrl = `${targetUrl}${targetUrl.includes('?') ? '&' : '?'}utm_source=share&utm_medium=${isMapView ? 'map' : 'list'}`;
+
+  const title = info.name ? `${escapeHtml(info.name)} 抽卡機 / 相卡機` : TITLE;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
@@ -110,24 +115,24 @@ module.exports = async function handler(req, res) {
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>${TITLE}</title>
+<title>${title}</title>
 <meta name="description" content="${DESCRIPTION}">
-<meta property="og:title" content="${TITLE}">
+<meta property="og:title" content="${title}">
 <meta property="og:description" content="${DESCRIPTION}">
 <meta property="og:image" content="${ogImageUrl}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="${targetUrl}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="KADO！抽卡機在哪">
+<meta property="og:site_name" content="KADO！動漫活動・抽卡機">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${TITLE}">
+<meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${DESCRIPTION}">
 <meta name="twitter:image" content="${ogImageUrl}">
-<script>location.replace(${JSON.stringify(targetUrl)});</script>
+<script>location.replace(${JSON.stringify(landingUrl)});</script>
 </head>
 <body>
-<p>正在前往 <a href="${targetUrl}">${TITLE}</a>...</p>
+<p>正在前往 <a href="${escapeHtml(landingUrl)}">${title}</a>...</p>
 </body>
 </html>`);
 };

@@ -36,7 +36,8 @@ function hideBar() {
 }
 
 // 量測 #topBar 實際高度，寫進 CSS variable 給 #gridView 當 padding-top 用，
-// 避免列表內容一開始被固定定位的 top bar 蓋住。只有 mobile + 列表模式才需要這個空間。
+// 避免列表內容一開始被固定定位的 top bar 蓋住。手機只有列表模式需要這個空間；
+// 桌機的列表和地圖都需要（頂列是毛玻璃，內容從後面捲過，見 css/style.css #topBar）。
 // 訪客 banner 已改為一開始就用 visibility:hidden 保留固定高度（見 app.html/visitor.js），
 // 不再有「內容非同步出現、高度中途變動」的情況，所以不用 ResizeObserver 隨時盯著；
 // KADO 不需要處理裝置旋轉這種情境，這裡的 window resize 監聽單純是為了手機/桌機
@@ -49,7 +50,7 @@ function hideBar() {
 let topBarRO = null;
 function measureTopBarHeight() {
   if (!topBar) return;
-  const h = (isMobile() && isListMode()) ? topBar.getBoundingClientRect().height : 0;
+  const h = (isMobile() && !isListMode()) ? 0 : topBar.getBoundingClientRect().height;
   document.documentElement.style.setProperty('--top-bar-height', h + 'px');
 }
 function updateTopBarHeight() {
