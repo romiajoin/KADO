@@ -16,11 +16,19 @@ function normalizeSearchText(text) {
 }
 
 // 空格分隔的多個關鍵字要全部命中（AND），每個關鍵字可以落在不同欄位
-export function matchesSearch(keyword, fields) {
+// wordStart：英文要從單字開頭比對（打 l 不會找到 Accel World），搜尋建議用；中文不受影響
+export function matchesSearch(keyword, fields, { wordStart = false } = {}) {
   const terms = normalizeSearchText(keyword).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;
   const values = fields.map(normalizeSearchText);
-  return terms.every((term) => values.some((value) => value.includes(term)));
+  const has = (value, term) => {
+    if (!wordStart || !/^[a-z]/.test(term)) return value.includes(term);
+    for (let i = value.indexOf(term); i !== -1; i = value.indexOf(term, i + 1)) {
+      if (!/[a-z]/.test(value[i - 1] || '')) return true;
+    }
+    return false;
+  };
+  return terms.every((term) => values.some((value) => has(value, term)));
 }
 
 export function isStandaloneMode() {
@@ -122,6 +130,29 @@ export function mapsQuery({ city = '', addr = '', lat, lng }) {
 export function worksCountText(locs) {
   const works = new Set(locs.flatMap((l) => (l.character || '').split('、').map((s) => s.trim()).filter(Boolean)));
   return works.size ? `${works.size} 部作品` : `${locs.length} 筆`;
+}
+
+// 同名稱＋同期間限定＋同場地的機台併成一張卡（例：同一個聖誕城裡 6 個作品）。
+// 常態機（沒有期間限定）也併：名稱＋場地相同、且都沒有期間限定。沒填場地時改用城市＋地址比對；組別出現的位置以第一台為準，所以不影響排序結果。
+// 一張卡片對應一個地點頁（/places/…），分組規則跟 api/_lib/places.js 的 buildPlaces() 要一致。
+export function groupLocations(list) {
+  const out = [];
+  const map = new Map();
+  list.forEach((loc) => {
+    // 地點依據：有填場地就用場地；沒填場地時改用城市＋地址（去掉空白後比對）。沒有場地也沒有地址就不合併
+    const place = loc.venue
+      ? 'v:' + loc.venue
+      : loc.addr ? 'a:' + (loc.city || '') + (loc.addr || '').replace(/\s+/g, '') : '';
+    if (!place) { out.push({ loc, group: null }); return; }
+    const key = [loc.name, loc.limited || '', place].join('||');
+    const hit = map.get(key);
+    if (hit) { hit.group.push(loc); return; }
+    const item = { loc, group: [loc] };
+    map.set(key, item);
+    out.push(item);
+  });
+  out.forEach((it) => { if (it.group && it.group.length < 2) it.group = null; });
+  return out;
 }
 
 // 「50/2」→「50 元 / 2 張」，規則同 api/place.js 的 formatPerDraw()
@@ -313,6 +344,11 @@ export function haversineKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin(dLat / 2) ** 2
     + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// 距離文字：不到 1 公里寫公尺，10 公里以上不寫小數（列表的「離我最近」和手機地圖的卡片共用）
+export function formatKm(km) {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 }
 
 // =============================================

@@ -45,7 +45,21 @@ function renderChangelog(entries) {
   }).join('');
 }
 
+// 手機、平板的頂列沒有「最後更新」，放在標題下面。內容取自頂列的 #lastUpdated（每一頁都有，手機只是隱藏），還沒載入或抓不到就不顯示
+function renderUpdated() {
+  const part = (cls) => document.querySelector(`#lastUpdated .${cls}`)?.textContent || '';
+  const date = part('lu-date');
+  let el = document.querySelector('.changelog-updated');
+  if (!date) { el?.remove(); return; }
+  if (!el) {
+    el = Object.assign(document.createElement('span'), { className: 'changelog-updated' });
+    document.querySelector('.changelog-header-text').append(el);
+  }
+  el.textContent = `最後更新：${date} ${part('lu-time')}`.trim();
+}
+
 export async function openChangelog(source) {
+  renderUpdated();
   const entries = await loadChangelog();
   renderChangelog(entries);
   document.getElementById('changelogOverlay').classList.add('show');

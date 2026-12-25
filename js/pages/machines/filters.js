@@ -1,33 +1,27 @@
 // =============================================
-// filters.js — 首頁篩選 UI（機台／作品／縣市）狀態 + 資料
-// pill／dropdown／bottom sheet 的渲染／開合／量寬／GA 事件機制已經抽到
-// filter-widget.js（跟 events.js 的活動類型篩選共用同一套，見該檔案開頭的
-// 說明），這裡只保留首頁專屬的部分：篩選選項怎麼從 locations 算出來
-// （buildFilterOptions／TW_CITY_ORDER）、跟 main.js 的 applyFilters() 串接、
-// 跟 sort.js 的排序面板互相關閉。
+// filters.js — 首頁篩選條件（機台／作品／縣市）的狀態、選項與比對規則
+// 選條件的畫面在搜尋面板裡（js/ui/search-panel.js，由 search.js 接上機台資料）；
+// 這裡只管：選了什麼（filterState）、有哪些選項（buildFilterOptions）、
+// 一台機台符不符合條件（matchLocation，main.js 的 applyFilters() 和面板的筆數共用）。
 //
 // filterState 是用 const 宣告的物件，這裡跟 main.js 之間只互相「改物件內的屬性」
 // （filterState[key] = [...]），不是「重新指到別的物件」，所以可以直接 export/import，
 // 不需要像 currentFiltered 那樣另外寫 setter。
 // =============================================
 
-import { applyFilters } from '../../core/main.js';
-import { renderSortControl, closeDesktopSortPanel, closeMobileSortSheet } from './sort.js';
-import { createFilterWidget } from '../../ui/filter-widget.js';
-import { TW_CITY_ORDER } from '../../shared/utils.js';
+import { TW_CITY_ORDER, matchesSearch } from '../../shared/utils.js';
+import { aliasesOf } from '../../shared/work-aliases.js';
 
 // =============================================
 // 🔽 篩選設定（機台 / 作品 / 縣市）
 // =============================================
 export const FILTER_CONFIG = [
-  { key: 'type', label: '機台', field: 'type', fixedOptions: ['抽卡機', '相卡機'], noSheetWidthFit: true },
+  { key: 'type', label: '機台', field: 'type', fixedOptions: ['抽卡機', '相卡機'] },
   {
     // key 沿用 'ip'（GA filter_type 等既有分析參數值不變），只改顯示文字，見「全站 filter 標籤更名」
     key: 'ip',
     label: '作品',
     field: 'character',
-    panelHint: '依「數字 → 筆畫 → 英文」排序',
-    sheetHint: '依「數字 → 筆畫 → 英文」排序，可滑動尋找',
   },
   { key: 'city', label: '縣市', field: 'city' },
 ];
@@ -47,7 +41,7 @@ export function buildFilterOptions(locations) {
       return;
     }
     if (cfg.key === 'city') {
-      // 縣市固定顯示全部 22 個，不受資料是否存在影響；沒資料的選項篩出來會是 0 筆
+      // 縣市順序固定；沒有機台的縣市，面板會自己略過
       filterOptionsData[cfg.key] = TW_CITY_ORDER.slice();
       return;
     }
@@ -61,47 +55,18 @@ export function isMobileFilterLayout() {
   return window.matchMedia('(max-width: 991px)').matches;
 }
 
+// 目前這一類的全部選項（資料載入後才有）
+export const filterOptions = (key) => filterOptionsData[key] || [];
+
 // =============================================
-// 🔽 掛上共用的 filter widget
+// 🔽 一台機台符不符合目前的條件
 // =============================================
-// 只在模組載入時建立一次（監聽器——document click／window resize／bottom
-// sheet 關閉鈕——只掛一次，不要每次 renderFilterBar() 都重掛一份），
-// renderFilterBar() 之後只呼叫 widget.render() 重新畫 pill／面板本身。
-// getOptions 每次都讀「當下」的 filterOptionsData，不是建立當下的快照——
-// buildFilterOptions() 是資料載入後才算好選項，第一次 renderFilterBar() 之前
-// filterOptionsData 可能還是空的，靠這個 getOptions 才能讀到之後補上的值。
-const widget = createFilterWidget({
-  config: FILTER_CONFIG,
-  getOptions: (key) => filterOptionsData[key] || [],
-  state: filterState,
-  barEl: document.getElementById('filterBar'),
-  sheetOverlayId: 'filterSheetOverlay',
-  sheetId: 'filterSheet',
-  sheetTitleId: 'filterSheetTitle',
-  sheetHintId: 'filterSheetHint',
-  sheetOptionsId: 'filterSheetOptions',
-  sheetCloseId: 'filterSheetClose',
-  isMobileLayout: isMobileFilterLayout,
-  onChange: () => applyFilters(),
-  gaPrefix: 'filter',
-  // 首頁專屬：桌面版打開篩選面板／手機版叫出篩選 bottom sheet 時，要順便關掉
-  // 排序面板／排序 sheet；反過來（面板外部點擊、resize）也要讓排序面板一起收。
-  // events 頁沒有排序功能，這四個 hook 對那邊的 widget 實例來說不會傳。
-  onTogglePanel: () => closeDesktopSortPanel('switch_panel'),
-  onOpenSheet: () => closeMobileSortSheet('switch_panel'),
-  onOutsideClose: () => closeDesktopSortPanel('outside_click'),
-  onResizeClose: () => closeDesktopSortPanel(),
-});
-
-export function renderFilterBar() {
-  widget.render();
-  renderSortControl(document.getElementById('filterBar'));
+// skip：不套用這一類（算每個選項有幾筆、「拿掉這個條件會有幾筆」時用）
+export function matchLocation(loc, { skip, keyword }) {
+  return FILTER_CONFIG.every((cfg) => {
+    const selected = filterState[cfg.key];
+    return cfg.key === skip || selected.length === 0 || selected.includes(loc[cfg.field]);
+  }) && matchKeyword(loc, keyword);
 }
-
-export function closeDesktopPanels(skipTracking) {
-  widget.closeDesktopPanels(skipTracking);
-}
-
-export function closeMobileFilterSheet(skipTracking) {
-  widget.closeMobileSheet(skipTracking);
-}
+// 只看搜尋字，不管篩選
+export const matchKeyword = (loc, keyword) => matchesSearch(keyword, [loc.name, loc.addr, loc.city, loc.venue, loc.type, loc.character, loc.edition, ...aliasesOf(loc.character.split('、').map((s) => s.trim()))]);

@@ -72,7 +72,8 @@
   <link rel="modulepreload" href="js/core/events-data.js" />
   <link rel="modulepreload" href="js/core/machines-data.js" />
   <link rel="modulepreload" href="js/core/event-match.js" />
-  <link rel="modulepreload" href="js/ui/filter-widget.js" />
+  <link rel="modulepreload" href="js/ui/search-panel.js" />
+  <link rel="modulepreload" href="js/pages/events/search.js" />
   <link rel="modulepreload" href="js/ui/sort-widget.js" />
   <link rel="modulepreload" href="js/pages/events/events-scroll.js" />
   <link rel="preconnect" href="https://res.cloudinary.com" />
@@ -150,61 +151,62 @@
             <input type="text" id="eventsSearchInput" placeholder="搜尋 活動、作品、縣市、場地..." />
             <button class="search-clear-btn" id="eventsClearSearch" aria-label="清除搜尋"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg></button>
           </div>
+          <div class="filter-btn" id="eventsFilterBtn"></div>
           <div class="search-box search-box-mobile">
             <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
             <input type="text" id="eventsSearchInputMobile" placeholder="搜尋 活動、作品、縣市、場地..." />
             <button class="search-clear-btn" id="eventsClearSearchMobile" aria-label="清除搜尋"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg></button>
           </div>
-          <!-- 活動數量：算 group 數（同一檔活動多地點只算一次），不是地點列數 -->
-          <div class="count-badge"><strong id="eventsCountBadge">0</strong> 個活動</div>
+          <div class="filter-btn" id="eventsFilterBtnIcon"></div>
         </div>
-        <!-- 類型 filter：改用跟首頁機台／IP／縣市同一套 pill + 桌機下拉面板 + 手機
-             bottom sheet 元件（見 js/filter-widget.js／js/events.js 的
-             createFilterWidget() 呼叫），樣式沿用 style.css 既有的 .filter-bar／
-             .filter-pill／.filter-panel，這裡只是空容器，內容由 JS 畫。 -->
-        <!-- filter-bar 跟月曆導航/拼貼排列切換合併成同一列，見 CLAUDE.md -->
+        <!-- 篩選列。桌機：排序在搜尋框那一排，這裡是筆數｜快速篩選｜機台連結｜月份或排列切換。
+             991px 以下「篩選」在搜尋框右邊（#eventsFilterBtnIcon）。平板：這裡一排放筆數｜快速篩選｜機台連結｜排序｜排列切換。
+             手機：第一行快速篩選｜排序，第二行筆數｜機台連結｜排列切換。
+             排序鈕由 sort-widget.js 補進 #eventsFilterBar；機台連結的內容由 js/pages/events/search.js 畫 -->
         <div class="events-filter-row">
-          <div class="filter-bar" id="eventsFilterBar"></div>
-          <!-- 快速篩選：今日活動、有抽卡／相卡機。這裡是初始標記位置，實際會被
-               js/events.js 的 positionQuickFilterGroup() 搬進 #eventsFilterBar 裡，
-               插在篩選 pill（filterWidget 畫的 .filter-scroll）跟排序按鈕
-               （sortWidget 動態 append 的 .sort-group）中間，見該函式註解。
-               樣式沿用 style.css 既有的 .filter-pill（點擊 toggle active／再點一次
-               取消，跟分類/作品/縣市 pill 開合下拉面板不同，這兩顆沒有面板，
-               純二元切換，見 js/events.js 的 initQuickFilters()）。 -->
-          <button type="button" class="filter-pill quick-filter-pill" id="eventsTimeFilterPill" aria-pressed="false" aria-label="只顯示今日活動">
-            <span class="pill-label">今日活動</span>
-            <span class="pill-icon" data-role="icon">
-              <svg class="pill-clear" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg>
-            </span>
-          </button>
-          <button type="button" class="filter-pill quick-filter-pill" id="eventsMachineFilterPill" aria-pressed="false" aria-label="只顯示有抽卡／相卡機的活動">
-            <span class="pill-label">抽卡 / 相卡機</span>
-            <span class="pill-icon" data-role="icon">
-              <svg class="pill-clear" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg>
-            </span>
-          </button>
-          <!-- 月曆上/下個月：跟 .events-collage-toolbar 互斥顯示，同一個右側位置 -->
-          <div class="events-toolbar" id="eventsToolbar" hidden>
-            <div class="events-nav-group">
-              <button id="eventsPrevMonth" aria-label="上個月">
-                <svg class="carousel-chevron" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m438-480 164 164q11 11 11 25.5T602-265q-11 11-25.5 11T551-265L361-455q-5-5-7.5-11.5T351-480q0-7 2.5-13.5T361-505l190-190q11-11 25.5-11t25.5 11q11 11 11 25.5T602-644L438-480Z"/></svg>
-              </button>
-              <div class="events-month-label" id="eventsMonthLabel"></div>
-              <button id="eventsNextMonth" class="events-nav-next" aria-label="下個月">
-                <svg class="carousel-chevron" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m438-480 164 164q11 11 11 25.5T602-265q-11 11-25.5 11T551-265L361-455q-5-5-7.5-11.5T351-480q0-7 2.5-13.5T361-505l190-190q11-11 25.5-11t25.5 11q11 11 11 25.5T602-644L438-480Z"/></svg>
-              </button>
-            </div>
-          </div>
-          <!-- 拼貼格狀／列表切換：兩顆各自獨立圖示按鈕（曾試過單顆循環按鈕，不夠明顯），見 setCollageLayout() -->
-          <div class="events-collage-toolbar" id="eventsCollageToolbar">
-            <div class="collage-layout-toggle" id="eventsCollageLayoutToggle">
-              <button type="button" class="collage-layout-btn active" data-layout="grid" aria-pressed="true" aria-label="切換到格狀排列">
-                <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M120-425v-355q0-24 18-42t42-18h270v415H120Zm270-60Zm120-355h270q24 0 42 18t18 42v185H510v-245Zm0 720v-415h330v355q0 24-18 42t-42 18H510ZM120-365h330v245H180q-24 0-42-18t-18-42v-185Zm270 60Zm180-350Zm0 180Zm-390-10h210v-295H180v295Zm390-170h210v-125H570v125Zm0 180v295h210v-295H570ZM180-305v125h210v-125H180Z"/></svg>
-              </button>
-              <button type="button" class="collage-layout-btn" data-layout="list" aria-pressed="false" aria-label="切換到列表排列">
-                <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M324-600q-15.3 0-25.65-10.29Q288-620.58 288-635.79t10.35-25.71Q308.7-672 324-672h456q15.3 0 25.65 10.29Q816-651.42 816-636.21t-10.35 25.71Q795.3-600 780-600H324Zm0 156q-15.3 0-25.65-10.29Q288-464.58 288-479.79t10.35-25.71Q308.7-516 324-516h456q15.3 0 25.65 10.29Q816-495.42 816-480.21t-10.35 25.71Q795.3-444 780-444H324Zm0 156q-15.3 0-25.65-10.29Q288-308.58 288-323.79t10.35-25.71Q308.7-360 324-360h456q15.3 0 25.65 10.29Q816-339.42 816-324.21t-10.35 25.71Q795.3-288 780-288H324ZM180-600q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-636q0 14-10.35 25T180-600Zm0 156q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-480q0 14-10.35 25T180-444Zm0 156q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-324q0 14-10.35 25T180-288Z"/></svg>
-              </button>
+          <div class="filter-bar" id="eventsFilterBar">
+            <div class="result-line events-result-line">
+              <!-- 活動數量：算 group 數（同一檔活動多地點只算一次），不是地點列數 -->
+              <div class="count-badge"><strong id="eventsCountBadge">0</strong> 個活動</div>
+              <!-- 快速篩選：點一下打開、再點一次關掉 -->
+              <div class="events-quick">
+                <button type="button" class="filter-pill quick-filter-pill" id="eventsTimeFilterPill" aria-pressed="false" aria-label="只顯示今日活動">
+                  <span class="pill-label">今日活動</span>
+                  <span class="pill-icon" data-role="icon">
+                    <svg class="pill-clear" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg>
+                  </span>
+                </button>
+                <button type="button" class="filter-pill quick-filter-pill" id="eventsMachineFilterPill" aria-pressed="false" aria-label="只顯示有抽卡／相卡機的活動">
+                  <span class="pill-label">抽卡 / 相卡機</span>
+                  <span class="pill-icon" data-role="icon">
+                    <svg class="pill-clear" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg>
+                  </span>
+                </button>
+              </div>
+              <a class="filter-pill events-other-link" id="eventsOtherLink" href="/" hidden></a>
+              <!-- 月曆上/下個月：跟 .events-collage-toolbar 互斥顯示，同一個右側位置 -->
+              <div class="events-toolbar" id="eventsToolbar" hidden>
+                <div class="events-nav-group">
+                  <button id="eventsPrevMonth" aria-label="上個月">
+                    <svg class="carousel-chevron" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m438-480 164 164q11 11 11 25.5T602-265q-11 11-25.5 11T551-265L361-455q-5-5-7.5-11.5T351-480q0-7 2.5-13.5T361-505l190-190q11-11 25.5-11t25.5 11q11 11 11 25.5T602-644L438-480Z"/></svg>
+                  </button>
+                  <div class="events-month-label" id="eventsMonthLabel"></div>
+                  <button id="eventsNextMonth" class="events-nav-next" aria-label="下個月">
+                    <svg class="carousel-chevron" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m438-480 164 164q11 11 11 25.5T602-265q-11 11-25.5 11T551-265L361-455q-5-5-7.5-11.5T351-480q0-7 2.5-13.5T361-505l190-190q11-11 25.5-11t25.5 11q11 11 11 25.5T602-644L438-480Z"/></svg>
+                  </button>
+                </div>
+              </div>
+              <!-- 拼貼格狀／列表切換：兩顆各自獨立圖示按鈕（曾試過單顆循環按鈕，不夠明顯），見 setCollageLayout() -->
+              <div class="events-collage-toolbar" id="eventsCollageToolbar">
+                <div class="collage-layout-toggle" id="eventsCollageLayoutToggle">
+                  <button type="button" class="collage-layout-btn active" data-layout="grid" aria-pressed="true" aria-label="切換到格狀排列">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M120-425v-355q0-24 18-42t42-18h270v415H120Zm270-60Zm120-355h270q24 0 42 18t18 42v185H510v-245Zm0 720v-415h330v355q0 24-18 42t-42 18H510ZM120-365h330v245H180q-24 0-42-18t-18-42v-185Zm270 60Zm180-350Zm0 180Zm-390-10h210v-295H180v295Zm390-170h210v-125H570v125Zm0 180v295h210v-295H570ZM180-305v125h210v-125H180Z"/></svg>
+                  </button>
+                  <button type="button" class="collage-layout-btn" data-layout="list" aria-pressed="false" aria-label="切換到列表排列">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M324-600q-15.3 0-25.65-10.29Q288-620.58 288-635.79t10.35-25.71Q308.7-672 324-672h456q15.3 0 25.65 10.29Q816-651.42 816-636.21t-10.35 25.71Q795.3-600 780-600H324Zm0 156q-15.3 0-25.65-10.29Q288-464.58 288-479.79t10.35-25.71Q308.7-516 324-516h456q15.3 0 25.65 10.29Q816-495.42 816-480.21t-10.35 25.71Q795.3-444 780-444H324Zm0 156q-15.3 0-25.65-10.29Q288-308.58 288-323.79t10.35-25.71Q308.7-360 324-360h456q15.3 0 25.65 10.29Q816-339.42 816-324.21t-10.35 25.71Q795.3-288 780-288H324ZM180-600q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-636q0 14-10.35 25T180-600Zm0 156q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-480q0 14-10.35 25T180-444Zm0 156q-14 0-25-11t-11-25.5q0-14.5 11-25t25.5-10.5q14.5 0 25 10.35T216-324q0 14-10.35 25T180-288Z"/></svg>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -254,10 +256,10 @@
         <!-- 拼貼格狀：預設檢視，初始不加 hidden，要跟 state.view 初始值一致 -->
         <div class="events-collage-grid" id="eventsCollageGrid"><div class="sk-collage"><span class="sk-sr" role="status">載入中…</span><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div><div class="sk-collage-card"><div class="sk sk-collage-media"></div><div class="collage-card-body"><span class="sk sk-title" style="width:80%"></span><span class="sk sk-sub"></span><span class="sk sk-sub" style="width:40%"></span></div></div></div></div>
         <!-- 拼貼列表：比照首頁地點列表卡片，不放圖 -->
-        <!-- 這一排要隨列表捲動，不能塞進會被 renderCollageList() 整段覆寫的 #eventsCollageList，改包一層 .collage-list-wrap，詳見 CLAUDE.md -->
+        <!-- 這一排要隨列表捲動，不能塞進會被 renderCollageList() 整段覆寫的 #eventsCollageList，改包一層 .collage-list-wrap，詳見 CLAUDE.md；全形空白先佔住一行，時間載入後卡片才不會被往下推（同 app.html） -->
         <div class="collage-list-wrap" id="eventsCollageListWrap" hidden>
           <div class="last-updated-list-row" data-nosnippet>
-            <div class="last-updated-list" id="eventsListLastUpdated"></div>
+            <div class="last-updated-list" id="eventsListLastUpdated">&#12288;</div>
           </div>
           <div class="collage-list-grid" id="eventsCollageList"><span class="sk-sr" role="status">載入中…</span><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div><div class="loc-card-grid sk-card" aria-hidden="true"><div class="card-top"><div class="card-badge-row"><span class="sk sk-badge"></span></div><span class="sk sk-title"></span><span class="sk sk-sub"></span><div class="card-tags"><span class="sk sk-tag" style="width:72px"></span><span class="sk sk-tag" style="width:56px"></span><span class="sk sk-tag" style="width:96px"></span></div></div><div class="card-actions"><span class="sk sk-link"></span><span class="sk sk-btn"></span></div></div></div>
         </div>
@@ -281,20 +283,6 @@
 
   <!-- 分享連結複製成功的提示，跟首頁 #share-toast 同一套樣式，這裡獨立一份 DOM -->
   <div id="share-toast"></div>
-
-  <!-- 類型 filter 手機 bottom sheet，結構同首頁 #filterSheetOverlay -->
-  <div class="filter-sheet-overlay" id="eventsFilterSheetOverlay">
-    <div class="filter-sheet" id="eventsFilterSheet" onclick="event.stopPropagation()">
-      <div class="filter-sheet-header">
-        <span class="filter-sheet-title" id="eventsFilterSheetTitle"></span>
-        <button class="filter-sheet-close" id="eventsFilterSheetClose" aria-label="關閉"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-429 316-265q-11 11-25 10.5T266-266q-11-11-11-25.5t11-25.5l163-163-164-164q-11-11-10.5-25.5T266-695q11-11 25.5-11t25.5 11l163 164 164-164q11-11 25.5-11t25.5 11q11 11 11 25.5T695-644L531-480l164 164q11 11 11 25t-11 25q-11 11-25.5 11T644-266L480-429Z"/></svg></button>
-      </div>
-      <div class="filter-sheet-body">
-        <div class="filter-panel-hint" id="eventsFilterSheetHint" style="display:none;"></div>
-        <div class="filter-sheet-options" id="eventsFilterSheetOptions"></div>
-      </div>
-    </div>
-  </div>
 
   <!-- 拼貼排序手機 bottom sheet，結構同首頁 #sortSheetOverlay；桌機 dropdown 由 sort-widget.js 動態插入 -->
   <div class="filter-sheet-overlay" id="eventsSortSheetOverlay">

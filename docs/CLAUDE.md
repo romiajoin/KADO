@@ -26,15 +26,106 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **活動頁同縣市多場地標籤**：`events.js` 新增 `locationLabels(group)`／`uniqueLocationLabels(group)`。多地點活動標籤原本一律用縣市，同縣市有 2 個以上場地（例如 animate 信義店＋台北店）會出現重複的「台北」；改成這些列用場地欄（E 欄）當標籤，並去掉同縣市場地開頭共同的詞（「animate 台北店」「animate 信義店」→「台北店」「信義店」，至少保留最後一個詞）；場地欄空白就退回縣市。分隔符號：全是縣市用「・」，有任何標籤是場地名用「、」。套用在 `collageCardHtml()`、`locCardTopHtml()`、`cityTabsHtml()`；詳情頁「場地：」仍顯示完整 E 欄。
 - **刻意沒做／待辦**：`docs/changelog.json` 已在 2026/11/09 補上 v36、v37（v36.1 沒有使用者看得到的功能，刻意不顯示；`changelog.js` 開頭註解要求每次上版補一筆）；`og.png` 等分享圖是否還有舊 logo 沒檢查；新 logo 是否要做成社群分享預覽圖也還沒處理。
 
-**GA4 埋碼盤點（2026/12/24，未編版號、未 commit）**：事件表與全站規則見 `spec.md`「GA4 事件（伺服器輸出的頁面與 404）」。
+**v45（2026/12/25）：搜尋、篩選、排序重做，全站頂列統一，內頁也能搜尋和篩選**：**還沒 commit、還沒上線**。畫面行為、各寬度的排法、GA 事件見 `spec.md`「v45」，這裡只記改程式時要知道的事。
+- **為什麼做**：原本三顆 pill（類型、作品、縣市）各開各的面板，作品上百部不好找；手機的搜尋框和篩選不能一起用；同一個搜尋框在各頁的高度、位置都不一樣。
+- **架構（同一套面板，三個地方接）**：
+  - `js/ui/search-panel.js`：面板本體，有「搜尋建議」和「篩選」兩種畫面，加上「篩選」按鈕、最近搜過、鍵盤操作。不認得任何一頁的資料，全部由呼叫的那一頁傳進來。
+  - `js/ui/search-suggest.js`：打字時要列什麼、「另一頁有幾筆」怎麼算。機台頁、活動頁、內頁共用，不要在各頁自己再寫一份。
+  - 接法：`js/pages/machines/search.js`、`js/pages/events/search.js`（`createEventsSearch()`）、`js/shared/inner-search.js`（內頁與 404）。
+  - `js/ui/filter-widget.js` 沒有頁面在用，已刪除（2026/12/25）；舊 pill／面板、舊機台卡片展開、舊地圖側欄標題等沒用到的 CSS 一起清掉。
+- **搬家的函式**（v44 寫的對照表位置變了）：`groupLocations()` 從 `grid.js` 搬到 `js/shared/utils.js`；`groupHref()`、`isGroupEnded()`、`countEvents()` 和分組（`groupEvents()`）從 `events.js` 搬到 `js/core/events-data.js`。跟 `api/_lib/places.js`、`api/_lib/events.js` 要一起改的規則不變。
+- **比對規則有兩份，要一起改**：機台 `filters.js` 的 `matchKeyword()` ↔ `search-suggest.js` 的 `matchMachineKeyword()`；活動 `events.js` 的 `matchEvent()` ↔ `matchEventKeyword()`。改了只動一邊，按鈕上的筆數會跟點進去的結果對不起來。
+- **內頁的「篩選」按鈕有三份 HTML**：`api/_lib/page.js` 的 `filterButtonHtml()`、`404.html`（桌機、手機各一顆）、`search-panel.js` 的 `renderFilterButton()`。伺服器先輸出、點了才載入 JS，內容不一樣的話載入後會跳一下。提示文字在 `page.js` 的 `SECTIONS`，要跟 `app.html`、`events-app.html` 一致。
+- **內頁點了才下載**：滑到或點到搜尋框、篩選才載入程式和資料。下載完之前搜尋框是原本的表單，按 Enter 照樣能用；篩選載入失敗就直接去機台頁或活動頁。沒送出就關掉面板，選到一半的條件會清掉（`onClose`），不然按鈕會變藍、但這一頁其實沒有被篩。
+- **注音輸入（`onTyped()`）**：組字中而且框裡有注音符號時才不更新，國字一出現就更新。不能只看 `isComposing`，否則打「科」要按 Enter 才有反應。正在組字的輸入框不能重設 `value`，會打斷選字。
+- **英文從單字開頭比對**：建議裡打 `l` 不會跑出中間有 l 的字（`matchesSearch(…, { wordStart: true })`）；靠別名找到的會把別名寫出來。
+- **尺寸只寫在一個地方**：頂列第一排（搜尋框、篩選、排序、切換鈕）的高度是 `style.css` 的 `--bar-h`（48px）；篩選選項的留白是 `.search-panel :is(.filter-option, .sp-work)`（上下 6、左右 12、間距 6）。不要在各頁另外寫死。
+- **篩選 sheet（≤991px）**：原本是蓋滿整頁，改成跟排序、關於 KADO 一致的底部 sheet。
+  - 高度是 `search-panel.js` 的 `SHEET_RATIO`（0.88），位置由 `place()` 算好寫進 inline style，CSS 不要另外寫高度。`.keyboard-open` 時改成離頂端 `max(24px, safe-area)`。
+  - 黑底是 `.search-backdrop[data-view="filter"]`；搜尋建議時 ≤991px 沒有遮罩。黑底有自己的 click 監聽，因為 iOS 點沒有監聽的 `div` 不會傳到 `document`。
+  - ✕ 是 `data-act="dismiss"`，只關閉；「看 N 筆」是 `close`，內頁會換頁，兩個不要混用。原本從搜尋建議進來、返回時回到建議的 `fromSearch` 已拿掉。
+  - 左右兩欄的排版是 `@media (min-width: 640px)`，平板、桌機共用；手機單欄的規則在 `max-width: 639px`；桌機專屬的（3 欄、在作品裡找縮小）留在 `min-width: 992px`。
+- **列表上方的「最後更新」（≤991px）**：機台頁 `#listLastUpdated`（v44 移除過，加回來）、活動頁 `#eventsListLastUpdated`，共用 `.last-updated-list-row`。HTML 裡先放全形空白佔一行，載入後卡片才不會往下跳；用 `&nbsp;` 會差 3px，因為中文字的行高不同。`#gridView` 的 `padding-top` 拿掉原本多的 8px，兩頁位置才一樣。
+- **直式鎖定沒有作用**：`config/manifest.json` 寫了 `orientation: portrait-primary`，但 v31 移除 PWA 後沒有頁面載入這個檔；就算載入，瀏覽器分頁裡網頁也鎖不住方向。
+- **頂列高度改了要一起看**：`event-page.css` 機台地點頁固定的圖片（`top`）、作品頁縣市錨點（`scroll-margin-top`）、內頁的 `.search-backdrop`，都是照頂列高度算的。
+- **定位**：`sort-widget.js` 不再先看 `geo_permission_denied` 就擋下來，每次選「離我最近」都直接問瀏覽器。那個記號還留著，只給手機地圖判斷要不要主動詢問。
+- **月曆的「今日活動」（修正）**：原本註解寫月曆會略過這個條件，但程式沒有真的略過，在總覽開著「今日活動」切到月曆，月曆會只剩今天的活動，而且按鈕是藏起來的、關不掉。現在 `matchEvent()` 看 `state.view === 'calendar'` 才真的略過。
+- **背景刷新、下拉刷新（修正）**：`main.js` 原本刷新後直接用全部機台重畫，搜尋和篩選的結果會被蓋掉；現在照目前的條件（`matchLocation()`）畫。`renderSortControl()` 也會先移除舊的排序鈕再畫。
+- **地圖 0 筆（修正）**：`map.js` 原本 0 筆時改放全部圖釘，跟列表對不起來；現在 0 筆就不放圖釘、顯示找不到。`?view=map` 單獨存在時重新整理也會留在地圖。
+- **GA 埋碼補漏（同日，搜尋、篩選做完後再盤點一次）**：事件和參數見 `spec.md`「v45」的 GA4 事件，改程式時要知道的：
+  - `search`／`events_search` 只在打字時送（`setKeyword(…, { typing: true })`）。點建議、點「最近搜過」是程式填字，不會送，要看 `search_suggest_click` 的 `suggest_value`、`search_recent_click` 的 `search_term`。內頁走表單送出，所以兩種都會送。
+  - 程式把游標放回搜尋框要用 `search-panel.js` 的 `refocus()`，不要直接 `.focus()`：它會先在元素上加 `data-refocus`，`main.js`、`events.js` 的 `search_box_focus` 看到就不送。用 `relatedTarget` 判斷不行，Safari 點按鈕時按鈕不會取得焦點。
+  - 活動總覽從網址還原搜尋、篩選後會呼叫 `trackEventsFilterResult()`（同首頁）；資料載入失敗時不呼叫，開著「抽卡 / 相卡機」時等機台資料到了才算，不然會誤記成 0 筆。
+  - `inner-search.js` 的載入錯誤被 `catch` 接住，`js_error` 收不到，所以另外送 `data_load_error`（`source: inner_search`）；失敗後再點會重試，用 `errorSent` 限制每頁只記一次。
+  - 手機地圖「這個範圍沒有機台／顯示全部 N 筆結果」（`map-mobile.js` 的 `fit-all`）走不到，已刪除：輪播列的是全部機台，只有 0 筆才會空，而 0 筆顯示的是 `emptyStateHtml()`。
+- **踩到的**：①使用者會同時改本機檔案，早期直接寫回蓋掉過他的 CSS，之後一律先抓最新版比對再寫；②手機地圖 0 筆時一直停在載入動畫，要看 `html.data-ready` 判斷資料到了沒；③無結果時的按鈕文案曾經重複、筆數也不對，現在按鈕上的數字都用跟結果同一個函式算；④回答「常見做法」時先憑印象講，被要求查證後才去查，Netflix、Spotify 的例子沒有找到依據。
+- **刻意沒做**：①內頁打字時背景不會變成搜尋結果（官方文件建議搜尋建議放頂列、送出後才換到搜尋頁；手機上也會被面板蓋住）；②機台和活動各搜各的，不混在一起，有結果時給一顆連到另一頁的按鈕；③桌機地圖保留排序，因為左邊清單真的會照它排，手機地圖固定照離畫面中心的距離；④「最近新增」排序，試算表沒有新增日期。
+- **待辦**：①`docs/changelog.json` 的 v44、v45 已補；②新的 GA 事件已登記到「GA4 事件追蹤表」（2026/12/25），GA4 後台還要註冊自訂維度 `suggest_type`、`suggest_value`、`action`、`page`；③手機面板打開時按系統返回鍵會離開這一頁，不是關掉面板；④機台、活動兩個分頁的作品名稱寫法不同（例如同一部作品有沒有「☆」），會對不起來。
+- **驗證**：雲端 Chromium＋假資料，測過 320～1440px 的排法、內頁與機台頁／活動頁的建議和筆數比對（6 種內頁 × 3 種寬度）、抽共用程式前後 75 種搜尋與篩選組合結果相同；Gill 在本機邊看邊調。篩選 sheet 用假資料測過 360～1280px 的勾選、捲動、關閉和模擬鍵盤；「最後更新」量過 360～992px 兩頁的位置與位移。GA 補漏用桌機 Chrome＋假資料點過，比對 `dataLayer` 裡的事件和參數，沒有在 GA 後台確認。沒有測：真機鍵盤與注音輸入法、iOS Safari、平板實機。
+
+**v44（2026/12/23～12/24）：活動、作品、縣市、機台地點、機台作品都有自己的頁面＋SEO＋介面統一**：已 commit 並上線（`1686e62`，跟 v43.2、v43.3 同一個 commit）。每種頁面的網址、內容、收錄門檻見 `spec.md`「v44」，這裡只記改程式時要知道的事。內容以 `1686e62` 為準，之後的改動另外記。
+- **為什麼做**：活動和機台原本只有彈窗，Google 只看得到 `/` 和 `/events`，搜活動名稱、「咒術 抽卡機」都找不到對應的頁面。
+- **架構**：頁面全部由伺服器輸出（`api/event.js`、`api/topic.js`、`api/place.js`、`api/sitemap.js`），共用程式在 `api/_lib/`（底線開頭，Vercel 不會算成 function）。外框 `shell()` 在 `api/_lib/page.js`，樣式在 `css/event-page.css`，互動在 `js/pages/event/`、`js/pages/place/`；沒有 JS 也讀得到內容。這些頁是整頁捲動（`body.event-page`），跟首頁、活動總覽的內層容器不同。
+- **function 數量**：現在 9 支，Vercel Hobby 上限 12 支，新增前先想能不能併進現有的（機台作品頁就是併在 `api/place.js`，用 `kind=ip` 區分）。
+- **兩邊要一起改的規則**（前端是 ES Module、伺服器是 CommonJS，不能互相 import）：
+  - 哪些機台算同一個地點：`js/ui/grid.js`（v45 起搬到 `js/shared/utils.js`）`groupLocations()` ↔ `api/_lib/places.js` `buildPlaces()`
+  - 活動分組與代表 ID（同標題＋同期間，取最小的永久ID）：`events.js`（v45 起搬到 `js/core/events-data.js`）`groupHref()`、`js/pages/not-found.js` ↔ `api/_lib/events.js` `buildGroups()`
+  - 最後更新時間：`utils.js` `buildLastUpdatedText()`／`renderLastUpdated()` ↔ `api/_lib/last-updated.js`
+  - 價格張數：`utils.js` ↔ `api/_lib/machine-html.js` 的 `formatPerDraw()`
+- **伺服器直接讀前端檔案的地方，改格式會壞**：`shell()` 從 `events-app.html` 用正規表示式取主導覽、側欄連結、「關於 KADO」彈窗；`api/event.js` 從 `js/core/events-data.js` 取 `EVENT_CATEGORIES`；`api/_lib/works.js` 把 `js/shared/work-aliases.js` 大括號裡的內容當 JSON 讀（雙引號、不能有註解、最後一筆不加逗號）；`notFoundPage()` 用字串取代 `404.html` 的標題與說明。
+- **404 和 503 要分清楚**：找不到內容回 404；試算表抓不到回 503＋`no-store`，不能回 404，否則 Google 會把頁面移除。短時間大量開頁時 Google 偶爾會擋試算表，本機看到零星 503 是正常的。
+- **快取**：頁面 `s-maxage=300`＋`stale-while-revalidate=86400`，404 只快取 1 分鐘，sitemap 1 小時。沒有快取時第一個人要等試算表，本機量到 1.4～1.9 秒。倒數標籤因此由前端補，伺服器算的天數可能是昨天的。
+- **地點頁網址用店名、不用永久ID**：永久ID 跟著一台機台，汰換後那一列會被刪掉，整間店的網址會跟著失效。同名的店加「-場地／地址」。用永久ID 進來會 302（不用 308，因為同名的店增減時正式網址會變）到地點頁的 `#m-<永久ID>`。
+- **永久ID 空白的機台不會出現在地點頁與作品頁**（`fetchMachines()` 會濾掉）。
+- **試算表一列不等於一台機器**：一列是「某家店的某部作品」，同作品多個系列寫在同一列，所以不寫「幾台」，寫「幾部作品」（`worksCountText()`）。列表右上角的「N 筆」、地圖圖釘上的數字維持筆數。
+- **機台彈窗（grid modal）已移除**：列表卡片連到 `/places/<永久ID>`，`/?id=` 列表模式由 `api/index.js` 轉過去；地圖模式（`&view=map`）照舊開地圖詳情，多一顆「查看完整頁面」。活動彈窗只剩月曆在用，總覽的卡片直接進活動頁。
+- **返回列表接回原位**：瀏覽器沒有原封不動還原時，用 `sessionStorage` 記的排序與卡片位置接回去（`js/pages/machines/return-state.js`、`events.js` 的 `RETURN_KEY`）；使用者一動就停止對齊。
+- **共用樣式（`css/style.css` 檔案最後）**：資訊列 `.info-list`／`.info-row`、操作列 `.info-actions`、圖片切換（`.ev-gallery` 與地圖詳情的 `.carousel` 同一套箭頭與張數）。新頁面沿用這些和 `.loc-card-grid`，不要另外做一種卡片。
+- **機台作品頁、縣市頁、活動作品頁的收錄門檻**分別在 `api/_lib/works.js`（`MIN_PLACES`）、`api/_lib/topics.js`（`MIN_EVENTS`），地點頁在 `api/_lib/places.js`（`MIN_MACHINES`）；沒過門檻的頁面照常開啟，但加 `noindex`、不列入 sitemap。
+- **按鈕與搜尋框**：v43 的 `--fill-gray6` 灰底改成白底＋細灰框，規則在 `css/style.css`「app 頁面」那段，全站共用。
+- **網站名稱**：「KADO！動漫活動・抽卡機」要一起改的地方：`app.html` JSON-LD、`config/manifest.json`、每支 API 與 `api/_lib` 的 `og:site_name`。
+- **間距規則（Gill 定的）**：左右 padding 是 16px，卡片之間的 gap 也要是 16px；≥992px 兩者都是 20px。
+- **回到頂端按鈕**：全站都有。`body.event-page` 的捲動容器是 `document.scrollingElement`，scroll 事件的 target 是 `document`。`.ev-main` 底部留白 84px（≤991）／92px（≥992）是配合按鈕高度算的，改按鈕尺寸或位置要一起改。
+- **logo 滑過動畫（`js/shared/logo-hover.js`）**：只在 ≥992px、有滑鼠、沒開減少動態效果時播。第一次滑到才下載 `loading-bounce.svg`，放進 shadow DOM 避免 class、id 影響頁面；滑鼠移開會跳完這一下才停。
+- **Google Maps 連結**：一律用 `mapsQuery()`（`utils.js`），試算表的地址多半已含縣市，直接相接會變成「臺北市臺北市…」；沒有地址時用座標。
+- **試算表的填錯提醒（2026/12/24 設在 Google Sheet，不在程式裡）**：機台、活動兩個分頁都有條件式格式，「結束日早於開始日」與「永久ID 重複」會變紅。日期填反時網站只會默默當成已結束，不會報錯。
+- **踩到的**：①`page.js` 漏引入 `SITE_URL`，`node --check` 抓不到，頁面全部壞掉，改 `api/_lib` 後要真的打開頁面；②`.pl-report` 的 24px 間距因外距合併變成 28px，用 `display: flow-root` 解；③`.ev-toolbar + .ev-main { padding-top: 0 }` 會蓋掉桌機的上方間距，已移除；④`push.sh` 是 `git add .`＋強制推 `main`，會把 `Claude outputs/` 一起推上去，現在已加進 `.gitignore`（`.wrangler/` 也是）。
+- **刻意沒做**：①網站畫面上的麵包屑（手機頂列已經滿了，層級也淺），只輸出結構化資料；②sitemap 不寫 `lastmod`，試算表沒有逐筆修改時間；③特典活動、聯名活動不標 `Event`，Google 的活動規範排除促銷內容；④活動總覽手機版的「最後更新」沒移到 header，放不下。
+- **Search Console**：提交 sitemap、變更網址（舊網域 → `kadotw.app`）、要求建立索引都已完成（Gill，2026/12/25 確認）；收錄情況還沒看。
+- **待辦**：`docs/changelog.json` 還沒補 v44；類型標籤（抽卡機、相卡機、POP-UP）文字對比約 2.7～3.6，低於建議的 4.5，會動到品牌色所以先不改。
+- **驗證**：localhost 開過 sitemap 全部 313 個網址（2026/12/24）與轉址、返回位置、間距（360～1280 寬）；Gill 用 iPhone 看過正式站並回報回到頂端按鈕壓到標籤，已修。沒有測：真的送出機台回報、慢速網路、舊手機的毛玻璃順不順。
+
+**v43.3（2026/12/24）：GA4 埋碼盤點（新頁面補事件、修正誤導的數字、頁面類型與分享來源）＋清掉沒用到的程式**：已 commit（併在 `1686e62` 裡）。事件表與全站規則見 `spec.md`「GA4 事件（伺服器輸出的頁面與 404）」，這裡只記改程式時要知道的事。
+- **修正的數字**：活動地點 id 不再混進 `machine_id`；帶機台的事件加送 `perm_id`；用連結打開地圖／月曆／列表版型不再算成使用者切換；「分享連結被打開」「搜尋網址被打開」用 `entry` 分出站內點擊；地圖點圖放大補上機台；兩個記錯的關閉方式。**這些事件在 2026/12/24 前後不能直接比**。
+- **gtag 提早載入**：原本 load 後 3 秒，太早換頁會連 `page_view` 一起遺失，改成 load 後瀏覽器閒置時（最多再等 1 秒）。PageSpeed 可能小降，沒有重測。
 - **新檔 `js/shared/page-links.js`**：伺服器輸出的頁面與 404／503 共用，用事件委派送主導覽、logo、站內連結、`page_not_found`。新增 `shell()` 頁面要傳 `page` 代號；連結已有專屬事件就不要加進 `SECTIONS`，會重複計算。
 - **新增帶機台的事件**要同時送 `machine_id` 與 `perm_id`；`main.js` 只有流水號時用 `permIdOf()`。活動地點的 id 不可放進 `machine_id`。
 - **分享網址**一律過 `withShareUtm()`（`utils.js`）；伺服器轉址要用 `keepUtm()`（`api/_lib/page.js`），否則來源標記會掉。
 - **`setView()`／`setCollageLayout()`** 由程式呼叫時傳 `{ auto: true }`，才不會被算成使用者切換；新頁面的 `page` 代號同時是 GA 的 `content_group`。
 - **`js_error` 寫在四份 GA 片段裡**（`app.html`、`events-app.html`、`404.html`、`api/_lib/page.js`），要最早執行才抓得到模組載入失敗，改的話四處一起改。
-- **Worker 要另外部署**：從 `config/` 跑 `npx wrangler deploy`，Vercel 不會部署它。
+- **機台回報累計改用永久ID**（`scripts/worker.js`，key 為 `report:${permId}`）：重新編號不會算到別台；舊 key 不搬移，累計從零開始。Worker 要另外部署：從 `config/` 跑 `npx wrangler deploy`，Vercel 不會部署它。寫這份文件時沒有確認是否已部署。
+- **清掉的程式**：`main.js` 的列表卡片輪播、地圖彈窗圖片放大、3 個沒用到的 import 與 `openSortPanel`；`map.js` 的 `compact`；`map-mobile.js` 的 `isMobileSheetOpen()`；`style.css` 的 `.carousel-grid` 一組；`js/core/events-data.js.bak`、`.restore`。
+- **刻意留著**：`events_page_view`（跟 GA 自動的 `page_view` 重複，還沒決定要不要刪）、`/api/event-share`（舊分享連結還會用到）、`SHOW_VENUE_NAV`（手機同地點標頭的導航鈕，先隱藏）。
 - **本機看不到 GA 請求是正常的**：gtag 只在 `kadotw.app` 載入，要檢查事件請看 console 的 `dataLayer`。
 - **驗證**：雲端 Chromium＋假資料，逐一點擊各頁並比對送出的事件；沒有真機、沒有在 GA 後台確認。
+
+**v43.2（2026/12/24）：KADO logo 載入動畫（開場畫面、下拉刷新、地圖）**：已 commit（併在 `1686e62` 裡），雲端 Chromium＋假資料測過，沒有真機、沒有 iOS Safari。
+- **原則**：有骨架卡片的地方用骨架，沒東西可看的地方才用動畫；剛進網站的開場是唯一例外。站內切換機台／活動頁刻意不放開場（會一直打斷，見下方「刻意沒做」）。
+- **圖檔（由 `images/logo-stacked.svg` 分層做成，CSS 動畫寫在 SVG 裡、不用 JS、支援 `prefers-reduced-motion`）**：`images/loading-bounce.svg`（圖釘彈跳＋KADO 四個字母依序跳，140×148）、`images/loading-pin.svg`（只有圖釘，64×88；網址加 `#still` 會停住不動）。`loading-bounce.svg` 也被 `js/shared/logo-hover.js`（桌機滑過 logo）拿去用，改圖的尺寸、class 名稱或字母延遲時要一起檢查。
+- **開場畫面（`app.html`／`events-app.html`）**：`<head>` 最後一段 inline script＋`<body>` 開頭的 `.splash`，**兩份要一致**。`sessionStorage['kado_splash']` 沒記過、且 `document.referrer` 不是本站才顯示，所以同一個分頁只出現一次，重新整理與站內換頁都不會再出現。資料回來由 `main.js`（`loadFromSheet()`／`showLoadError()`）、`events.js`（`initEventsPage`）呼叫 `window.__hideSplash?.()`。時間：logo 晚 0.3 秒才出現、出現後至少停 0.6 秒、最多蓋 3 秒、0.3 秒淡出。伺服器輸出的頁面（`api/_lib/page.js`）沒有開場。
+- **下拉刷新**：`.ptr-spinner` 從圓圈改成兩張圖——下拉時 `.ptr-still`（`#still`）依距離從 0.4 放大到 1，放開後（`.loading`）換成 `.ptr-bounce` 彈跳。原本的 `@keyframes ptr-spin` 已刪除。
+- **地圖（`map.js` `showMapLoading()`）**：第一次 `initMap()` 時在地圖容器裡加 `.map-loading`（`z-index: 700`，蓋住圖磚與標記、留在控制鈕下面），底圖圖層 `load` 後淡出，最多 4 秒；`?basemap=ofm` 沒有回傳圖層，不顯示。原本用完整 logo 版，因為會跟開場連看兩次同一個動畫，改成只有圖釘。
+- **筆數**：資料回來才在 `<html>` 加 `.data-ready`，之前 `.count-badge` 用 `visibility: hidden` 藏住（位置保留），不再先顯示「0 筆」「0 個活動」；載入失敗時維持隱藏。
+- **刻意沒做**：①骨架淡化、logo 疊在上面（做過預覽，跟左上 logo 重複，改採開場畫面）；②分享連結的中轉頁沒加，會馬上跳轉，來不及顯示；③B 款「定位波紋」沒採用，檔案保留在 `Claude outputs/kado-loading/kado-loading-ripple.svg`，不會部署。
+- **本機重看開場**：要開新分頁或無痕視窗，重新整理看不到。
+- **c2pa**：`loading-bounce.svg`、`loading-pin.svg`、`logo-stacked.svg` 寫入時被自動嵌入 `c2pa` metadata（各多約 8KB），依 v37 的決定已於 2026/12/25 清掉（只刪 `<metadata>` 與 `xmlns:c2pa`，圖像內容沒動）。之後再用 Claude 寫入這些檔案要再清一次。
+- **驗證**：Playwright（390 寬手機、1280×760／800 桌機）測過開場的正常／很快／很慢／重新整理、下拉放開後的彈跳與收起、地圖載完淡出與 4 秒上限，都沒有 JS 錯誤。
+
+**v43.1（2026/12/23）：活動頁「相關機台」同分頁開併卡彈窗**：已 commit（`0b0c570`），只做了 `node --check`，沒有實機點過。
+- **起因**：`?id=` 分支呼叫 `openGridModal` 沒帶 `group`，從活動頁連回來看不到同場地的作品切換列（Gill 說的「舊版 modal」）。
+- **做法**：`main.js` 用 `groupLocations()` 找出同場地整組傳入，預設選中 `?id=` 那台；`events.js` 拿掉桌機的 `target="_blank"`。
+- **踩到的**：第一次誤解成要改去地圖版（加 `&view=map`），Gill 指正要的是列表版彈窗，已撤掉。
+- **現況**：之後 `1686e62`（2026/12/24，地點頁）已取代這個做法：相關機台改連 `/places/<permId>`，列表模式的 `/?id=` 也轉到地點頁。
 
 **v43（2026/12/21～12/22）：介面細修（活動頁手機頂列、同場地併卡、底色／關閉鈕統一）＋活動頁 pill 消失 bug 修正**：這一輪全部只改了工作目錄，**沒有 commit、沒有在真機／本機瀏覽器完整驗證**（只做了 JS `node --check`、CSS 大括號配對，以及用雲端瀏覽器看線上舊版重現 bug）。Gill 的 commit 訊息偏好：英文、條列。
 - **活動頁手機頂列改 grid（`css/events.css` 檔尾 `@media (max-width: 991px)` 區塊）**：`#eventsTopBar` 變 grid（`auto minmax(0,1fr) 44px`），`header`／`.toolbar`／`.events-filter-row`／`#eventsFilterBar` 都 `display: contents`，HTML 與 JS（搬快速篩選、`sortWidget.render`）不用動。第 1 列訪客 banner、2 列 logo pin／搜尋框／單顆「另一個檢視」圓鈕、3 列 pill＋筆數（月曆模式筆數下移到第 4 列、pill 列滿寬）、4 列排序／排列切換或月份導覽、5 列星期列。`--events-top-bar-height` fallback 211px → 194px。
@@ -48,19 +139,20 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **注意**：`app.html`／`events-app.html` 載入 `css/style.css`、`css/events.css` 沒帶版本參數，改完要硬重新整理（Cmd+Shift+R）才看得到；是否加 `?v=` 還沒決定。`docs/changelog.json` 仍沒補 v37.1 之後。
 
 **v42（2026/12/20～12/21）：手機地圖改成「精簡頂列＋底部卡片輪播＋摘要 sheet」（方案 B），12/21 追加質感更新、sheet 位置圓點、定位詢問小卡、控制鈕搬到左上角**：版面先在 Claude Design 畫布「KADO 手機地圖版面方案」比較 A／B／C 三案，Gill 選 B 才動程式。只影響 ≤991px 的地圖模式；桌機與手機列表模式不變。**已 commit（12/20 版面改版 `dd2b0a9`、12/21 追加 `43077a7`），沒有真機實測。**
-- **新檔 `js/ui/map-mobile.js`**：輪播＝地圖可見範圍內的**地點**（同座標多台併成一張卡，跟地圖上同座標共用一個 pin 對齊；卡片顯示場地名、「N 台機台」與各作品，點了展開成那個地點的輪播），依離可見區中心的距離排序，最多 30 張（多的補一張「還有 N 台，放大地圖看更多」）；左右滑換選中機台，pin 不在可見區才移地圖；使用者自己拖／縮放地圖才重排（程式移動用 `ignoreMoveUntil` 擋掉，不然滑輪播會一直被打斷）。點單一 pin＝輪播重排、該台排第一；點同座標多台 pin＝輪播只留這個地點＋地點標頭（導航到這裡、✕ 回到全部機台），**手機不再綁 cluster popup**。點卡片＝摘要 sheet（導航／分享／上一台、下一台／左右滑換台），往上拉或「更多資訊」展開完整資訊（期間、地址、系列、營業時間、備註、回報按鈕、照片），往下拉收合／收回。開 sheet 會 `history.pushState`，Android 返回鍵先收 sheet。篩選後畫面內一台都沒有時自動 `fitBounds` 到結果。分享連結 `?id=…&view=map` 改呼叫 `openMobileMachine(loc, { expand: true })`。
+- **新檔 `js/ui/map-mobile.js`**：輪播＝符合篩選的**全部**地點（**不限地圖可見範圍**；同座標多台併成一張卡，跟地圖上同座標共用一個 pin 對齊；卡片顯示場地名、「N 台機台」與各作品，點了展開成那個地點的輪播），依離可見區中心的距離排序，一次放 30 張（`MAX_CARDS`），滑到剩 6 張（`LOAD_AHEAD`）再補下一批，可以一直滑下去、**沒有「還有 N 台」那張**；左右滑換選中機台時地圖**一律平移到那個 pin**（再遠也跟過去，`panLocIntoView`）；使用者自己拖／縮放地圖才依新的可見區中心重排（初版只列可見範圍內、最多 30 張、多的補一張「還有 N 台」，12/21 依 Gill 要求改成可無限滑）（程式移動用 `ignoreMoveUntil` 擋掉，不然滑輪播會一直被打斷）。點單一 pin＝輪播重排、該台排第一；點同座標多台 pin＝輪播只留這個地點＋地點標頭（「目前有 N 台機器 · 距離 X」＋✕ 回到全部機台；導航鈕目前隱藏），**手機不再綁 cluster popup**。點卡片＝摘要 sheet（資訊、Google Maps 連結、分享、回報都在摘要裡，版面見下方「12/21 追加（同一個對話後半）」；左右滑換台），有圖片才多一個「查看圖片」鈕，往上拉或按鈕展開照片，往下拉收合、再往下收回。開 sheet 會 `history.pushState`，Android 返回鍵先收 sheet。篩選後畫面內一台都沒有時自動 `fitBounds` 到結果。分享連結 `?id=…&view=map` 改呼叫 `openMobileMachine(loc, { expand: true })`。
 - **`js/ui/map.js`**：刪掉整套 peek／mid／full bottom sheet（`sheetLevel`、`applySheetLevel`、`openMobileSheetSummary`、`levelHeightPx`、`initBottomSheet` 等）；marker click、點地圖空白處、`renderMapLocations` 在手機轉交 `onMobile*`。跨 991px 斷點時用 `matchMedia` 監聽整個重畫（cluster popup／桌機側欄列表只在桌機建立）。手機模式資料到了會清掉 `#locationList` 的 skeleton，避免 `loadFromSheet()` 每次背景刷新都重畫地圖。
 - **`js/core/main.js`**：`applyFilters()` 拿掉 sheet 層級記憶／還原（`prevSearchKw`、`sheetLevelBeforeSearch`、`sheet_auto_expand`）。
-- **`app.html`／`css/style.css`**：`#mapView` 新增 `.mm-ui`（`#mmVenue`、`#mmCarousel`，含 skeleton）與 `.mm-sheet`；地圖模式頂列改 grid（logo 只露 pin、搜尋框、列表鈕／篩選 pill、筆數），訪客 banner 與排序鈕在地圖模式隱藏；縮放鈕隱藏，「字」＋新的定位鈕（`.mm-locate-ctrl`，桌機隱藏）12/20 先放右下、跟著輪播／sheet 上緣移動，12/21 改成併成一組固定在左上角（見下方「12/21 追加：控制鈕搬到左上角」）；看詳情時其他 pin 半透明；`(hover: none)` 時 `.view-btn` 不吃黏住的 hover 色。
+- **`app.html`／`css/style.css`**：`#mapView` 新增 `.mm-ui`（`#mmVenue`、`#mmCarousel`，含 skeleton）與 `.mm-sheet`；地圖模式頂列改 grid（logo 只露 pin、搜尋框、列表鈕／篩選 pill、筆數），排序鈕在地圖模式隱藏（訪客 banner 照常顯示，12/21 後半改回來）；縮放鈕隱藏，「字」＋新的定位鈕（`.mm-locate-ctrl`，桌機隱藏）12/20 先放右下、跟著輪播／sheet 上緣移動，12/21 改成併成一組固定在左上角（見下方「12/21 追加：控制鈕搬到左上角」）；看詳情時其他 pin 半透明；`(hover: none)` 時 `.view-btn` 不吃黏住的 hover 色。
 - **進地圖自動定位**（`maybeAutoLocate()`）：這次載入第一次打開手機地圖時，用 `navigator.permissions.query` 查定位權限，**已允許**（用過「依距離排序」或定位鈕）才直接定位、放大到所在地；拒絕過、不支援查詢都維持全台視角、不主動跳詢問（一進來就問被拒後網站不能再問，Lighthouse 也會扣分）；**還沒問過（權限狀態 `prompt`）**12/21 起改顯示詢問小卡，見下方「12/21 追加：定位詢問小卡」。定位回來時使用者已經自己拖過地圖、點過 pin／卡片，或是分享連結開的某一台，就只補藍點和距離、不搶地圖。定位鈕與自動定位共用 `localStorage['geo_permission_denied']`（跟 `sort-widget.js` 同一個 key）。用 Vercel IP 推測縣市的 `/api/geo` 還沒決定、沒做。
 - **GA 新事件**：`map_carousel_swipe`、`map_venue_open`、`map_venue_close`、`map_sheet_step`、`map_locate`（帶 `trigger`：`button`／`auto`／`prompt`）、`map_locate_prompt`（12/21 新增，`action`：`shown`／`accept`／`skip`）；沿用 `card_click`（source `map_carousel`／`map_venue_carousel`）、`detail_panel_close`、`sheet_toggle`（state `summary`／`full`）、`gmaps_click`（source `map_mobile_sheet`／`map_venue_bar`）。`spec.md` 事件表 12/21 已補，GA4 後台還沒登記。
 - **12/21 追加：質感更新（預覽 A）**：先在 Claude Design 畫布「KADO 手機地圖：配色與質感預覽」比較（現在／預覽 A／預覽 B），Gill 選 A；全寫在 `css/style.css` 最後一段「視覺質感更新（預覽 A）」，要還原就刪那一段（定位小卡與左上控制鈕的樣式在手機區塊裡）。①**毛玻璃**（`backdrop-filter: blur(16px) saturate(1.4)`）：`.mm-venue`、`.mm-locate-prompt`、`.mm-card`（選中的也是，只靠藍框＋藍色陰影區別，預覽時原本是近乎實心，Gill 要求改一致）、「字」／定位鈕；**只用在浮在地圖上的元素**，頂列、分頁列、訪客橫幅維持實心（毛玻璃要底下有東西才看得出來，這幾個跟地圖不重疊；預覽 B 的浮動版型沒選）。底色預覽時 64%，目前檔案裡是 **80%**（Gill 自己調的）。②**陰影**純黑改藍灰（`rgba(30,50,90,…)`，帶底圖色調）：篩選／排序面板、popup、彈窗、關於面板、頂列、sheet、標記。③**標記**上亮下暗漸層（`color-mix()`，不支援時沿用純色）；多台標記外圈 6px／18% 單層同色光暈（雙層加強版預覽過、Gill 沒選）；選中的標記脈動光環（`kado-pulse`，`prefers-reduced-motion` 時停掉）。④**底圖濾鏡沒動**：`basemap.js` 的 `tilePane` 濾鏡（`sepia(0.3) hue-rotate(170deg) saturate(0.8) brightness(0.97)`）是 iPhone 與桌機底色不一致的可能原因，預覽 A 沒包含，待決定要不要拿掉。
 - **12/21 追加：摘要 sheet 位置圓點**：handle 下方最多 5 顆（`#mmSheetDots`、`renderSheetDots()`，在 `openSheet()`／`stepSheet()` 更新；只有 1 台或不在卡片列表裡時隱藏），目前這台放大成深色，窗口兩端若還有更多就縮小；不能點，只提示「還有別台」，切換仍靠左右滑；sheet 多約 12px 高（高度用 handle 實際高度算，會自動跟著）。起因是 Gill 覺得左右滑切換不明顯；預覽過 ①箭頭按鈕 ②頁碼 ③邊緣箭頭 ④底部列 ⑤圓點，選圓點。第一次看到摘要時的「‹ 左右滑可看下一台 ›」文字提示維持不變（`maybeShowSwipeHint()`，只出現一次）。
 - **12/21 追加：定位詢問小卡**：權限狀態 `prompt`（還沒問過）時，在輪播上方（`#mmLocatePrompt`，在 `.mm-ui` 裡、`.mm-venue` 前）顯示「顯示你附近的機台？［使用我的位置］［略過］」；按「使用我的位置」才呼叫 `locateMe(…, { trigger: 'prompt' })` 觸發瀏覽器詢問，按「略過」記 `localStorage['geo_prompt_skipped']='true'`、之後不再顯示；`geo_permission_denied` 為 true、使用者已動過地圖或按過定位鈕時也不顯示。要重看小卡得把網站定位權限重設為「詢問」並清掉 `geo_prompt_skipped`（無痕分頁最快）。定位功能需要 HTTPS 或 `localhost`，用區網 IP 在手機上測會被瀏覽器擋。
 - **12/21 追加：控制鈕搬到左上角**：「字」＋定位鈕併成同一組（單一外框 16px 圓角與陰影、中間分隔線，`#mapView .leaflet-top.leaflet-left`，`top: 28px; left: 16px`＝地圖往上延伸 16px 藏在頂列後面再留 12px），不再貼著輪播／sheet 上緣。起因是 Gill 發現點卡片、切換機台時按鈕會上下跳（貼著最下面那個元素的上緣，每台摘要高度不同就跟著動）。順手刪掉不再使用的 `updateBottomInset()`、`--mm-bottom`、`--mm-gap`（`bottomInset()` 還在，定位與平移地圖要用）。
-- **踩到的**：①輪播一開始是「一台機台一張卡」，同一個商場 4 台就出現 4 張幾乎一樣的卡（Gill 在實機發現），改成依座標分組，一個地點一張；②`ignoreMoveUntil`（忽略程式自己移動地圖的時間窗）會連使用者在那 0.9～1.2 秒內的拖曳一起忽略，自動定位後特別明顯，改成地圖容器收到 `touchstart`／`wheel`（真的使用者輸入）就立刻解除。
-- **刻意沒做／待決定**：①結束日要做成篩選、卡片標籤（「剩 3 天」）還是不處理，Gill 說留到最後再決定，所以輪播卡片沒有倒數標籤（摘要 sheet 有，沿用舊詳情）；②依縮放層級的聚合（全台視角 pin 重疊、會點錯）；③**輪播**圓點指示（卡片數不固定，改用露出下一張卡片暗示可滑；摘要 sheet 的位置圓點 12/21 已做，見下方）；④`docs/changelog.json`、`sw.js` 沒動；⑤輪播卡片進場動畫（前 3 張淡入＋上移 8px）預覽過，但 Gill 只同意脈動光環，已移除、沒進程式（顧慮：`renderCards()` 整列重畫，進場動畫會在每次重排時重播）。
-- **驗證**：雲端 Playwright（Chrome，390×844 觸控模擬＋1280×800）＋假資料 71 筆（台北／台中／高雄，含同座標 2～3 台），Leaflet 用 npm 的 1.9.4、圖磚被擋（灰底、CARTO 退回 OSM，所以「字」按鈕是手動補上測排版）。測過：載入、點單一／多台 pin、輪播滑動與地圖連動、sheet 展開／收合／左右滑換台／往下拉關閉、返回鍵、搜尋移到結果、0 筆、定位（模擬座標）、分享連結、手機↔桌機切換。桌機地圖兩個畫面、手機列表模式與修改前逐像素相同。**沒測**：iOS Safari／實體手機、真實圖磚與「字」按鈕、真實 531 筆資料的效能、慣性滑動在實機的手感。
+- **12/21 追加（同一個對話後半）：輪播無限滑、摘要卡改版、倒數標籤與細修**：Gill 在預覽後逐項要求，全在 `map-mobile.js`／`style.css`／`app.html`，不影響桌機。①**輪播**改成符合篩選的全部地點、可無限滑、地圖跟著滑到的卡走（見上方輪播那條）；一開始「滑不下去」是因為只列可見範圍內的 30 台。②**輪播卡片倒數標籤**：「倒數 N 天／最後一天」（`getEndingBadge()`，只在結束前 3 天內，黃底 `.ending-badge`，跟摘要卡同一個樣式），排在類型徽章後、距離 chip 前；同地點多台併成的卡取最快結束的那台，展開成同地點輪播後每張各標各的。③**卡片第二行**：一般卡只放作品；同地點輪播裡的卡不重複場地名（場地名在上方標頭；`name`／`edition` 跟場地名相同時也濾掉）。④**同地點標頭**文字「目前有 N 台機器」（原本「這裡有 N 台機台」），「導航」鈕先隱藏（`SHOW_VENUE_NAV = false`，改 true 恢復）。⑤**摘要卡版面對齊列表詳情**（原本是導航／分享兩顆大鈕＋「更多資訊」）：標籤列（類型、倒數、距離）→標題→資訊區（期間限定灰底標籤、場地、地址、作品［可點，帶入搜尋］、系列、一抽張數、營業時間、備註，沒有的欄位不顯示）→「前往 Google Maps 查看 →」連結（左）＋「分享」淺藍膠囊（右）→機台還在／不在了回報鈕→「查看圖片」鈕。**照片是唯一收在展開區的東西**；沒有圖片就沒有「查看圖片」鈕、也不能往上拉展開（`sheetHasMore()`）。展開鈕的箭頭用輪播同款 chevron（旋轉成上／下）、「收合」與圖片區間距 16px、圖片區左右 16px／下 24px。⑥**不顯示頁碼列**：試過「‹ 1/21 ›」列，Gill 覺得太佔位置，改成第一次打開摘要時浮在 sheet 上方一次的深色提示「‹ 左右滑可看下一台 ›」（`mm_swipe_hint_seen`，3.2 秒或一碰就消失，摘要順勢左右抖一下），之後只靠左右滑；12/21 稍晚再加了位置圓點（見上）。同時拿掉上一台／下一台按鈕，`map_sheet_step` 的 `method` 實際上只剩 `swipe`。⑦**關閉鈕固定在 sheet 右上**：不再跟著卡片內容一起捲或被左右滑帶走（`.mm-sheet-close` 放在 `app.html` 的 `#mmSheet` 底下，不在每台的 HTML 裡；標籤列右邊留空間避免重疊）。⑧**展開高度**：上限是地圖區高度扣 28px（地圖藏在頂列後面的 16px＋頂列下方留 12px 空隙），**CSS `.mm-sheet` 的 `max-height` 與 JS `expandedHeight()` 的 `maxH` 要一起改**；高度用內容的 `getBoundingClientRect()` 量（不用 `scrollHeight`，sheet 比內容高時它只會回傳 sheet 自己的高度、縮不回來），先切 `expanded` class 再量，圖片 `loading="lazy"` 載完再重量一次（`#mmSheetBody` 的捕獲階段 `load`），不然圖下面會多一塊空白。⑨**訪客橫幅**在地圖模式照常顯示在最上面（跟列表模式同一條）；排序鈕仍隱藏。
+- **踩到的**：①輪播一開始是「一台機台一張卡」，同一個商場 4 台就出現 4 張幾乎一樣的卡（Gill 在實機發現），改成依座標分組，一個地點一張；②`ignoreMoveUntil`（忽略程式自己移動地圖的時間窗）會連使用者在那 0.9～1.2 秒內的拖曳一起忽略，自動定位後特別明顯，改成地圖容器收到 `touchstart`／`wheel`（真的使用者輸入）就立刻解除；③同地點 7 台、作品列很長時卡片被撐到 634px：作品列 `nowrap` 會把 flex 子項撐寬，`.mm-card` 要加 `min-width: 0`；④測試假資料只有 71 筆時筆數文字比按鈕窄，量不出問題，真實 533 筆才看到「第三欄被筆數撐寬、按鈕不貼右邊」——**測版面要用接近真實的位數**；⑤摘要卡圖片下面多一塊空白，是高度在切 `expanded` 之前就量好、`scrollHeight` 又縮不回來、圖片 lazy 載完沒重量，三件事疊在一起（修法見上方⑧）；⑥為了讓頂列圓角露出地圖，把 `#mapView` 往上拉 16px（`margin-top: -16px`）時，沒補 `height: calc(100% + 16px)` 會在底部多出 16px 空隙，上下緣都要量。
+- **刻意沒做／待決定**：①結束日要做成篩選、卡片標籤（「剩 3 天」）還是不處理，Gill 說留到最後再決定，結束日篩選沒做；輪播卡片的倒數標籤 12/21 後半已補上（見上方「12/21 追加（同一個對話後半）」）；②依縮放層級的聚合（全台視角 pin 重疊、會點錯）；③**輪播**圓點指示（卡片數不固定，改用露出下一張卡片暗示可滑；摘要 sheet 的位置圓點 12/21 已做，見下方）；④`docs/changelog.json`、`sw.js` 沒動；⑤輪播卡片進場動畫（前 3 張淡入＋上移 8px）預覽過，但 Gill 只同意脈動光環，已移除、沒進程式（顧慮：`renderCards()` 整列重畫，進場動畫會在每次重排時重播）。
+- **驗證**：雲端 Playwright（Chrome，390×844 觸控模擬＋1280×800）＋假資料 71 筆（台北／台中／高雄，含同座標 2～3 台），Leaflet 用 npm 的 1.9.4、圖磚被擋（灰底、CARTO 退回 OSM，所以「字」按鈕是手動補上測排版）。測過：載入、點單一／多台 pin、輪播滑動與地圖連動、sheet 展開／收合／左右滑換台／往下拉關閉、返回鍵、搜尋移到結果、0 筆、定位（模擬座標）、分享連結、手機↔桌機切換。桌機地圖兩個畫面、手機列表模式與修改前逐像素相同。**沒測**：iOS Safari／實體手機、真實圖磚與「字」按鈕、真實 531 筆資料的效能、慣性滑動在實機的手感。12/21 後半的改動（無限輪播、摘要卡改版、倒數標籤、關閉鈕固定、展開高度）同樣用雲端 Playwright 量過卡片寬度、間距與高度、圖片高 200／500／3000px 的下緣留白（約 24px），仍沒有真機實測。
 - **12/21 追加部分的驗證**：質感更新、位置圓點、定位詢問小卡、左上控制鈕、移除 `updateBottomInset()` **都還沒在瀏覽器或真機跑過**，只做了 JS 語法（`node --check`）與 CSS 大括號檢查；定位小卡預覽在畫布 `LocatePrompt`（舊樣式，程式裡已套毛玻璃）。`43077a7` 裡另包含 Gill 自己改的 `.mm-icon-btn` 背景改白、`.mm-swipe-hint` 背景 0.72→0.80；commit 之後 Gill 又微調了定位詢問小卡的尺寸（內距 16px、副標 14px、按鈕字 14px）和 `events.css` 的 `body.events-standalone`（拿掉 `min-height: 100vh`），這幾處在寫這條時還沒 commit。
 
 **v41（2026/12/19～12/20）：自訂網域 `kadotw.app` 上線（DNS、轉址、Worker、CARTO、Search Console）**：補完 v40.1「網域」那一項沒做完的落地步驟；程式碼的網址替換在 v40.1（commit `86fa141`，`chore:`），這條只記同一段對話裡實際做完、有確認過的事。使用者在各服務畫面上操作（付款與密碼都由使用者自己輸入），Claude 負責查詢、檢查程式碼與驗證。
@@ -72,7 +164,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **Search Console**：新增「網域」資源 `kadotw.app` 並驗證；提交 `https://kadotw.app/sitemap.xml`；舊資源 `kadotw.vercel.app` 保留。
 - **GA4**：`G-NGGBNKBJB9` 不綁網域，程式碼沒動；GA 後台沒檢查。
 - **踩到的**：①Vercel 不允許轉址串連（`taiwan-gacha-map.vercel.app` 原本轉到 `kadotw.vercel.app`，所以先改另外兩個、最後才改 `kadotw.vercel.app`）；②Search Console 網域資源提交 sitemap 輸入 `sitemap.xml` 會被拒（「Sitemap 位址無效」），要輸入完整網址；③Cloudflare 預設會提示開橘色雲朵，連 Vercel 要保持灰色；④Claude 一開始把 Cloudflare 的記錄說成 A record，實際 Vercel 畫面要的是 CNAME，以 Vercel 顯示的值為準。
-- **刻意沒做／待辦**：①Search Console「變更地址」頁面打開了、目標選了 `kadotw.app`，但沒有確認有沒有按「驗證並更新」；②新資源的 sitemap 提交後狀態是「無法擷取」（剛提交），之後要回頭確認變「成功」；③對外分享的舊連結（Threads 等）沒更新，靠轉址仍可用；④PWA 已加到主畫面的使用者有沒有受影響沒檢查；⑤`docs/changelog.json` 沒補。
+- **刻意沒做／待辦**：①對外分享的舊連結（Threads 等）沒更新，靠轉址仍可用；②PWA 已加到主畫面的使用者有沒有受影響沒檢查；③`docs/changelog.json` 沒補。**後續（12/25 使用者回報）**：Search Console「變更地址」已按下「驗證並更新」，新 sitemap 狀態已由「無法擷取」變「成功」。
 - **驗證**：`https://kadotw.app/sitemap.xml`、`/robots.txt` 網址全是新網域；首頁 canonical 與 JSON-LD 是新網域；`www.kadotw.app` 轉到 `kadotw.app`；`https://kadotw.app/` 地圖載入 18 張 CARTO 圖磚、主控台沒有錯誤。**沒測**：新訪客人數是否 +1、`/events` canonical、og 分享圖、Safari／實體手機。
 
 **v40.2（2026/12/18～12/19）：主導覽細節調整（側欄／分頁列樣式、手機與平板的捲動收起）**：補充 v40.1 的導覽項目，只記同一段對話裡實際改進程式碼的細節；v40.1 的 Modal 修正、title、網域不在這條。導覽方向（手機／直向平板貼底分頁列、桌機／橫向平板左側欄，斷點 991px）先在 Claude Design 畫布選定才動程式。**本條沒有真機實測。**
@@ -167,7 +259,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 
 **載入加速（v36.1 追加）**：Gill 看完 skeleton 後覺得載入還是有點久，用 Network 面板量出機台 CSV（`gid=0`）一次 307 轉址就花 7.88 秒（重新整理後只剩 274 ms，是 Google 回應時間的偶發起伏，但整體載入仍要 4～5 秒）。動到 `api/sheet.js`（新增）、`js/shared/utils.js`、`js/core/main.js`、`js/core/events-data.js`、`js/core/machines-data.js`、`js/pages/events/events-header.js`。
 - **原本的推論錯了一半**：一開始以為瓶頸是 `loadFromSheet()` 內「機台＋活動時間戳 → 再 `loadEvents()` 重抓一次活動」的兩輪序列請求，實測重複抓的那次活動 CSV 只花 264 ms，省下的有限；真正的大頭是 Google 公開 CSV 本身的回應時間，前端怎麼排請求都救不了，所以才加 CDN 快取中繼。
-- **`api/sheet.js`**：`/api/sheet?tab=machines|events`，白名單 `TAB_GIDS`（不接受任意網址，避免變成開放式 proxy；gid 跟前端 `SHEET_CSV_URL`／`EVENTS_SHEET_CSV_URL` 各自獨立宣告，改分頁要兩邊同步）。回應 `Cache-Control: s-maxage=30, stale-while-revalidate=300`；失敗回 502＋`no-store`（失敗結果不能被快取，不然一次失敗卡 30 秒）。**取捨**：資料從 Sheet 修改到網站顯示最多晚約 30 秒～5 分鐘；之前加 `cache: 'no-store'` 是為了擋瀏覽器端快取的舊 CSV（排序看起來不對的問題），這次的快取在 Vercel 端、瀏覽器仍每次向 Vercel 確認，兩者不衝突。延遲嫌久就調小 `s-maxage`／`stale-while-revalidate`。
+- **`api/sheet.js`**：`/api/sheet?tab=machines|events`，白名單 `TAB_GIDS`（不接受任意網址，避免變成開放式 proxy；gid 跟前端 `SHEET_CSV_URL`／`EVENTS_SHEET_CSV_URL` 各自獨立宣告，改分頁要兩邊同步）。回應 `Cache-Control: s-maxage=30, stale-while-revalidate=300`；失敗回 502＋`no-store`（失敗結果不能被快取，不然一次失敗卡 30 秒）。**取捨**：資料從 Sheet 修改到網站顯示最多晚約 30 秒～5 分鐘；之前加 `cache: 'no-store'` 是為了擋瀏覽器端快取的舊 CSV（排序看起來不對的問題），這次的快取在 Vercel 端、瀏覽器仍每次向 Vercel 確認，兩者不衝突。延遲嫌久就調小 `s-maxage`／`stale-while-revalidate`。（v44 起 `stale-while-revalidate` 是 3600）
 - **`fetchSheetCsv()` 的 fallback 條件**：`res.ok` 且 `content-type` 含 `text/csv` 才採用中繼，其他一律退回直連 Google。要檢查 content-type 是因為本機 server（`python -m http.server` 等）對不存在的 `/api/sheet` 可能回 404 或 SPA fallback 的 200 HTML，只看 `res.ok` 會誤判成功。這讓本機開發、中繼掛掉、Vercel 冷啟動失敗都不會影響網站。`api/share.js` 等其他 serverless function 是伺服器端自己抓 Google，沒有改。
 - **`loadFromSheet()` 渲染順序重排**：列表只等機台 CSV 就 `renderGrid()`；活動分頁的兩個請求（時間戳 `eventsTimestampPromise`、完整活動資料 `eventRowsPromise`）**v39 第五輪（`67203b1`）起改成列表渲染完才建立**（原本跟機台請求同時發出，會搶頻寬；這段說明下面的描述以此為準）；活動資料回來後在 `applyEventsData()` 補上 `loc.eventMatch`、拿掉【不連結活動】標記、活動較新時換掉「最後更新」文字（先用機台自己的時間顯示，所以 `setLastUpdated()` 會被呼叫兩次）。**順序不能反**：`matchMachineToEventRow()` 要靠 `loc.note` 裡的標記判斷手動排除，必須先比對再 `stripNoEventLinkTag()`。`loc.eventMatch` 只在點開詳情彈窗當下才讀，晚幾百毫秒補上不影響。**例外**：網址帶 `?id=` 的單一機台分享連結會在載入後立刻開彈窗，標題連結需要比對結果，所以這個情況（且非靜默刷新）會 `await eventsDataReady`，行為跟以前一樣。
 - **驗證**：同樣用 Playwright＋模擬資料——中繼正常（請求只打 `/api/sheet`）、中繼 404（退回直連 Google）、活動回應延遲 3～4 秒（卡片仍在 0.3 秒內出現，「最後更新」先顯示機台時間、活動資料到了才換）、詳情彈窗標題連結在活動資料到達後存在、`?id=` 分享連結等活動資料才開彈窗。**真實的 Vercel 快取行為沒辦法在雲端環境測**，部署後要在 Network 面板看 `/api/sheet` 第二次載入的時間（預期幾十毫秒）。
@@ -187,7 +279,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 - **v36 追加：三個 bug fix**（Gill 同一輪回報）：
   1. **剛進網站時 mobile 列表最上面那行「最後更新」被 `#topBar` 蓋住**：原因是 `initTopBarScroll()` 在資料回來前就量過一次 `#topBar` 高度（那時 filter-bar 還是空的），之後 `renderFilterBar()` 非同步塞進篩選 pill 把 `#topBar` 撐高，但 `--top-bar-height`（`#gridView` 的 padding-top 依據）沒更新。修法：`scroll.js` 新增 `export function updateTopBarHeightExternal()`（包一層內部的 `updateTopBarHeight()`），`main.js` `loadFromSheet()` 在 `renderFilterBar()` 之後補呼叫一次。
   2. **排序要重新整理才會變正確（初始順序錯）**：靜態讀 `sort.js`／`grid.js`／`sort-widget.js`／`main.js` 沒找到確定的程式錯誤（ES module live binding、排序穩定性、比較函式都正常），**沒有確認根因**。目前的修法是推測為 Google Sheet CSV 被瀏覽器快取到舊資料：`loadFromSheet()`、`machines-data.js`、`events-data.js`、`events-header.js` 的 CSV `fetch` 都加 `cache: 'no-store'`（v36.1 之後統一走 `utils.js` 的 `fetchSheetCsv()`，一樣保留 `no-store`）。若之後還發生，請記下發生時間再查。
-  3. **Mobile 在機台頁與活動頁之間切換不要另開分頁**：`events.js` `relatedMachinesHtml()`（活動詳情「相關機台」卡片）原本一律 `target="_blank"`，改成 `isMobileFilterLayout() ? '' : ' target="_blank" rel="noopener"'`，只有桌機才開新分頁。上方「兩個跨頁連結的 `target` 刻意不同」那段已同步說明。
+  3. **Mobile 在機台頁與活動頁之間切換不要另開分頁**：`events.js` `relatedMachinesHtml()`（活動詳情「相關機台」卡片）原本一律 `target="_blank"`，改成 `isMobileFilterLayout() ? '' : ' target="_blank" rel="noopener"'`，只有桌機才開新分頁。上方「兩個跨頁連結的 `target` 刻意不同」那段已同步說明。**（v43.1 起桌機也改同頁跳轉。）**
 
 **v35.3 GA4 埋碼盤點補漏**：對照 `docs/spec.md` 的 GA4 事件表跟實際程式碼逐一比對，找出幾處確實有互動但沒送事件的地方補上；純粹補追蹤，沒有動到任何使用者可見的行為／樣式。動到 `js/events.js`、`js/main.js`、`js/sort-widget.js`、`docs/spec.md`：
 1. **`report_click` 沒在活動頁生效**：這個事件原本只綁在 `main.js`（`document.querySelectorAll('.report-link')...`），但 `events.html` 只載入 `events.js`，不載入 `main.js`，所以活動頁桌機／手機兩個「回報表單」連結點了完全不會送出事件——純粹是漏掉，不是刻意不追蹤。在 `events.js` 補一段一模一樣的綁定；順便讓兩邊都補上 `source` 參數（`home_page`／`events_page`）方便在 GA 後台分開看兩頁的回報表單點擊量。
@@ -333,6 +425,7 @@ KADO！抽卡機在哪 — 台灣 IP 抽卡機 / 相卡機 / 快閃活動地點�
 ---
 
 ## 檔案結構（2026/07 拆分為 ES Modules）
+> 這份清單停在 v37 前後；v44 新增的檔案（`404.html`、`css/event-page.css`、`api/_lib/`、`js/pages/event/`、`js/pages/place/` 等）以 `README.md` 的「檔案結構」為準。
 
 ```
 app.html             # 首頁進入點（v30.9 起改名自 index.html，見「首頁 /?id= 動態 OG Meta」）
@@ -343,9 +436,9 @@ js/
   main.js            # 核心協調：loadFromSheet／setView／applyFilters／回到前景自動刷新／下拉刷新（v31 起，原本在 pwa.js，PWA 移除時搬過來）
   map.js             # 地圖核心：Leaflet／marker／cluster popup／桌面側邊欄／mobile bottom sheet(最大的模組)
   basemap.js         # 地圖底圖切換（v38 新增）：CARTO Positron／Voyager／OSM／OpenFreeMap、地名開關、失敗退回 OSM；由 map.js 的 initMap() 呼叫 addBasemap(map)
-  filters.js         # 首頁篩選狀態＋資料（buildFilterOptions），UI 渲染/開合已抽到 filter-widget.js
+  filters.js         # 首頁篩選狀態＋資料（buildFilterOptions），篩選畫面在 search-panel.js
   sort.js             # 首頁排序狀態串接（SORT_OPTIONS／sortState／userCoords），UI 渲染/開合/定位權限已抽到 sort-widget.js
-  filter-widget.js    # 通用篩選元件核心（pill／桌機下拉／手機 bottom sheet／量寬／GA），首頁 filters.js 與 events.js 各自建立實例共用（v?? 抽出）
+  # v45 新增 search-panel.js、search-suggest.js（js/ui/）、inner-search.js（js/shared/）、兩頁各自的 search.js（js/pages/machines、js/pages/events），見最上方「v45」
   sort-widget.js      # 通用排序元件核心（按鈕／dropdown／bottom sheet／定位權限／GA），首頁 sort.js 與 events.js 各自建立實例共用（v?? 抽出）
   grid.js             # 列表卡片渲染 + 排序邏輯（sortLocations；getEndDate/getEndingBadge/driveUrlToImage/haversineKm 已搬到 utils.js）
   scroll.js           # #topBar（header/toolbar/filter-bar/訪客 banner）mobile 列表模式滑動隱藏/顯示（v26 新增）
@@ -442,6 +535,7 @@ Token 只顯示一次，外洩需立即到 GitHub Settings 撤銷並重新產生
 - 已知未解問題：手機版 cluster popup 打開後，跟下方 bottom sheet 有機率互相遮蓋，marker 位置太靠畫面下緣時要注意；v23 起點聚合 marker 會先把 sheet 收到 `peek`（見下方「Mobile Map Bottom Sheet」）大幅緩解了這個問題，但沒有做「扣掉 sheet 高度計算可視範圍」這種精確排除，極端情況仍可能發生
 
 ### 最後更新元素（三處）
+> v45 起：`#listLastUpdated` 加回來（`#gridView` 內、`#grid` 上方，≤991px 顯示，位置同活動頁的 `#eventsListLastUpdated`）；v44 曾移除、改顯示頂列的 `#lastUpdated`。獨立頁由伺服器寫入（`api/_lib/last-updated.js`）；活動總覽的 `#eventsListLastUpdated` 不變。以下是之前的內容。
 - `#lastUpdated` — PC header（`.header-info`，Space Mono 14px）
 - `#listLastUpdated` — Mobile list mode，位於 `#gridView` 內、`#grid` 上方，隨卡片捲動
 - `#mapLastUpdated` — Mobile map mode，位於 `.map-scroll-wrapper` 內、`location-list` 上方，隨列表捲動
@@ -633,7 +727,7 @@ grid modal（`main.js` `openGridModal()`）、地圖詳情面板（`map.js` `bui
 - **問題背景**：PWA standalone 模式沒有瀏覽器重整按鈕，使用者無法主動更新資料，只能 force quit 重開（這是當初新增這兩個功能的起因，但功能本身跟裝置有沒有安裝成 PWA 無關，一般瀏覽器分頁開著一樣會作用）
 - **v31**：PWA 功能整體移除，這兩個功能從 `js/pwa.js` 搬進 `js/main.js`，邏輯完全沒變，純粹是檔案搬家
 - **自動刷新**：監聽 `document.visibilitychange` 與 `window.focus`（focus 當 iOS/in-app browser 的備援），回到前景時若距上次成功抓取（`lastFetchTime`）超過 `REFRESH_THROTTLE_MS`（30 分鐘）才真的打 API；`loadFromSheet({ silent: true, trigger: 'auto' })`
-- **下拉刷新**：touch 手勢掛在 `#gridView`（列表模式的捲動容器），`scrollTop === 0` + 往下拉超過 60px（`PULL_TRIGGER_PX`）放開才觸發；視覺上用 `.ptr-indicator` / `.ptr-spinner` 顯示進度；`loadFromSheet({ silent: true, trigger: 'pull' })`，繞過節流（使用者主動操作不應被擋）
+- **下拉刷新**：touch 手勢掛在 `#gridView`（列表模式的捲動容器），`scrollTop === 0` + 往下拉超過 60px（`PULL_TRIGGER_PX`）放開才觸發；視覺上用 `.ptr-indicator` / `.ptr-spinner` 顯示進度（v43.2 起是 KADO 圖釘，不是轉圈）；`loadFromSheet({ silent: true, trigger: 'pull' })`，繞過節流（使用者主動操作不應被擋）
 - **`silent` 模式**：不清空列表成「載入中」畫面，失敗時只用 toast 提示「更新失敗，請稍後再試」，不覆蓋使用者正在看的內容；初次載入不屬於 silent（`trigger: 'initial'`）
 - **`!silent` guard on `?id=` handler**：`loadFromSheet()` 裡偵測分享連結的邏輯只在 `!silent` 時跑，避免背景刷新不斷把使用者已關掉的詳情彈窗重新彈出來
 - **⚠️ v26.1 修正：spinner 卡住不轉、體感卡頓後直接收回**（bug 在 v26 期間發現並修好，但 v26 已經 push 上線、需要靠 `CACHE_VERSION` 再 bump 一次才能讓已快取的使用者拿到修好的檔案，詳見「Service Worker 快取版本管理」的 v26.1 條目）——根因是 `touchend` 觸發 loading 狀態時，`indicator.classList.add('loading')` 加上 CSS `animation: ptr-spin 0.7s linear infinite`（終點 `transform: rotate(360deg)`，沒寫 `from`）的**同一個 tick**，又呼叫 `setIndicatorHeight(PULL_TRIGGER_PX)` 把 spinner 的 inline `transform` 設成 `rotate(360deg)`——瀏覽器抓「animation 沒寫 from 時的隱含起點」是「動畫開始那一刻元素的當下計算值」，剛好也是 `360deg`，等於整段動畫是「從 360 度轉到 360 度」，視覺上完全不動；`loadFromSheet()` resolve 後 `.finally()` 拿掉 `.loading`、收回高度，體感就是「卡住不轉，然後直接收回」。修法：進入 loading 狀態時改成 `indicator.style.height = ...`（只設高度）+ `spinner.style.transform = ''`（清空殘留角度），讓 CSS animation 從乾淨的 `0deg` 起點開始轉，不呼叫會連帶設角度的 `setIndicatorHeight()`
@@ -904,6 +998,8 @@ grid modal（`main.js` `openGridModal()`）、地圖詳情面板（`map.js` `bui
 `grid.js` 開頭額外重新 `export { getEndingBadge }` 一次，是因為 `main.js` 既有 `import { getEndingBadge } from './grid.js'` 語句，這樣改動範圍只在 `grid.js`/`utils.js`，不用連帶改 `main.js` 的 import 來源。
 
 ### 共用 UI 元件抽出：`filter-widget.js` / `sort-widget.js`
+
+> v45 起篩選改用 `js/ui/search-panel.js`，`filter-widget.js` 已刪除；`sort-widget.js` 照用。下面關於篩選的部分是歷史紀錄。
 首頁的篩選/排序 pill＋桌機下拉面板＋手機 bottom sheet 這整套 UI 渲染／開合／換行後量寬／GA 事件邏輯，跟 `events.js` 的篩選/排序需求幾乎一模一樣，直接從 `filters.js`／`sort.js` 抽成兩個通用元件：
 - `createFilterWidget({ config, getOptions, state, barEl, sheetOverlayId, ..., isMobileLayout, onChange, gaPrefix, onTogglePanel, onOpenSheet, onOutsideClose, onResizeClose })` — 「資料從哪來」「選完要做什麼」「選取的意義是什麼（未選=全部 or 未選=都不顯示）」「要不要跟排序面板互相關閉」全部透過參數/callback 注入，元件本身只管畫 UI、開合、量寬、送 GA
 - `createSortWidget({ options, initialKey, sheetOverlayId, ..., isMobileLayout, onChange, gaPrefix, onTogglePanel, onOpenSheet, onOutsideClose, onResizeClose })` — 差異：排序選項是垂直清單不換行，不需要量寬機制；多一套定位權限流程（`geoPermissionDenied`／`requestUserLocation`／`GEO_ERROR_MESSAGES`），這塊是排序元件獨有
@@ -938,7 +1034,7 @@ Sheet 仍是「一列＝一個地點」，畫面渲染前用「標題＋期間�
 - `relatedMachinesHtml()`（`events.js`）：每張卡片加 `data-machine-id` 屬性，`bindLocationSectionEvents()` 內用 `addEventListener` 送 `related_machine_click`，寫在同函式既有的 `gmaps_click`／分享按鈕綁定旁邊，同一套綁定時機
 - 兩個事件的參數細節見下方「GA4 事件（活動行事曆專屬）」
 
-**兩個跨頁連結的 `target` 刻意不同（v35.4 起改成只有桌機才不同）**：`machineTitleHtml()` 產生的機台標題連結（機台→活動）一律沒有 `target="_blank"`，同頁跳轉。`relatedMachinesHtml()` 產生的相關機台卡片連結（活動→機台）原本不分裝置一律 `target="_blank" rel="noopener"`，另開分頁；v35.4 改成只有桌機（`isMobileFilterLayout()` 判斷 991px 以上）才另開分頁，手機一律同頁跳轉（Gill 回報：手機切換機台與活動時不該另開分頁，體驗上比較像不小心跳出去，活動 Modal 也不會留在背景給人「切回來」的直覺）。桌機維持另開分頁：使用者可能想依序點好幾台相關機台比較，或者看完某台機台後還想回來繼續看同一個活動的其他資訊（分享、地圖等），另開分頁能保留原本開著的活動 Modal 狀態，不用重新點一次進來。桌機這個理由是事後從程式碼行為反推、不是當初 commit 訊息或既有文件寫明的決策依據，之後如果要再調整記得同步這裡。
+**兩個跨頁連結都同頁跳轉（v43.1 起）**：`machineTitleHtml()` 的機台標題連結（機台→活動）與 `relatedMachinesHtml()` 的相關機台卡片連結（活動→機台）都沒有 `target="_blank"`。v35.4～v43 之間桌機的相關機台是另開分頁，Gill 在 v43.1 要求改成同頁。
 
 **已知限制**：兩檔不同活動剛好「標題完全一樣、期間也完全一樣」時，比對規則本身無法區分是巧合還是同一檔活動，目前沒有防呆機制（機率低，暫不處理）。
 
@@ -959,7 +1055,7 @@ Sheet 仍是「一列＝一個地點」，畫面渲染前用「標題＋期間�
 `events.html` 篩選列新增兩顆快速篩選按鈕：「今日活動」（`start <= 今天 <= end`，篩掉還沒開始／已結束的活動）跟「有抽卡 / 相卡機」（該活動透過既有的機台⇄活動自動比對 `findRelatedMachines()` 能找到至少一台相關機台）。討論時排除掉「進行中／未開始」這種時間篩選，因為活動本來就已經照時間排序在最前面，篩這個沒有實質意義。
 
 - **視覺沿用 `.filter-pill`**：跟類型／作品／縣市三顆篩選 pill 共用同一套樣式，不是另外做一組 checkbox；純粹點擊 toggle active（再點一次＝取消），active 時顯示跟 `filter-widget.js` 同一套 `.pill-clear`（✕）清除圖示，圖示本身包在按鈕內（`.pill-icon`），點擊會直接觸發按鈕自己的 click（toggle off），不需要另外攔截事件。
-- **DOM 位置**：靜態 HTML 裡 `#eventsTimeFilterPill`／`#eventsMachineFilterPill` 這兩顆按鈕寫在 `events.html`（原本外面包了一層 `.quick-filter-group` wrapper，後來拿掉，改成各自獨立的按鈕，讓它們能吃到 `.filter-scroll` 的 `gap:12px`，跟其他 pill 間距一致），由 JS 的 `positionQuickFilterGroup()` 在初始化跟每次 `filterWidget.render()` 之後把這兩顆各自搬進 `#eventsFilterBar` 裡的 `.filter-scroll`（跟類型／作品／縣市 pill 同一個容器），夾在篩選 pill 跟排序按鈕（`.sort-group`）中間。**必須搬進 `.filter-scroll` 內、而不是當成它的 sibling**：`.filter-scroll` 才有 `overflow-x: auto`（≤991px 生效），搬到外面會導致這兩顆快速篩選 pill 在手機版無法跟類型／作品／縣市三顆 pill 一起左右滑動——這是實作過程中發現並修正的問題。`filterWidget.render()` 會整個清空重畫 `#eventsFilterBar`，所以每次重畫後都要再呼叫一次 `positionQuickFilterGroup()` 把這兩顆重新搬進去。
+- **DOM 位置**（v45 起兩顆直接寫在 `events-app.html` 的 `.events-quick`，不再用 JS 搬動，`positionQuickFilterGroup()`、`quickPillRefs` 已刪除，以下是歷史紀錄）：靜態 HTML 裡 `#eventsTimeFilterPill`／`#eventsMachineFilterPill` 這兩顆按鈕寫在 `events.html`（原本外面包了一層 `.quick-filter-group` wrapper，後來拿掉，改成各自獨立的按鈕，讓它們能吃到 `.filter-scroll` 的 `gap:12px`，跟其他 pill 間距一致），由 JS 的 `positionQuickFilterGroup()` 在初始化跟每次 `filterWidget.render()` 之後把這兩顆各自搬進 `#eventsFilterBar` 裡的 `.filter-scroll`（跟類型／作品／縣市 pill 同一個容器），夾在篩選 pill 跟排序按鈕（`.sort-group`）中間。**必須搬進 `.filter-scroll` 內、而不是當成它的 sibling**：`.filter-scroll` 才有 `overflow-x: auto`（≤991px 生效），搬到外面會導致這兩顆快速篩選 pill 在手機版無法跟類型／作品／縣市三顆 pill 一起左右滑動——這是實作過程中發現並修正的問題。`filterWidget.render()` 會整個清空重畫 `#eventsFilterBar`，所以每次重畫後都要再呼叫一次 `positionQuickFilterGroup()` 把這兩顆重新搬進去。
 - **`[hidden]` 覆寫**：`.filter-pill` 本身設了 `display: inline-flex`，author stylesheet 的優先權蓋過瀏覽器預設的 `[hidden] { display: none }` UA 規則，所以要另外加 `#eventsTimeFilterPill[hidden] { display: none; }` 明確覆寫，才能讓 JS 設的 `hidden` 屬性真的生效——跟既有 `.character-chips-rest[hidden]` 是同一個坑。
 - **只在總覽（拼貼）檢視顯示，月曆檢視隱藏**：總覽 view 六顆控制項全顯示（類型／作品／縣市／今日活動／有抽卡相卡機／排序）；月曆 view 只顯示四顆（類型／作品／縣市／有抽卡相卡機），「今日活動」pill 跟「排序」按鈕都隱藏——理由是月曆檢視本身就是照日期瀏覽，「今日活動」篩選在這個檢視下語意重複。隱藏邏輯在 `setView()` 裡，比照既有 `.sort-group` 的 `hidden` 切換方式處理。
 - **篩選邏輯在月曆檢視刻意繞過**：雖然「今日活動」pill 在月曆檢視被隱藏，但 `eventsTimeFilter.ongoingOnly` 這個狀態本身不會被清掉——`visibleEvents()` 的篩選條件裡額外判斷 `state.view === 'calendar'` 就直接跳過這條時間篩選，這樣使用者在總覽選了「今日活動」之後切到月曆再切回總覽，原本的選擇會被保留，不會因為畫面上看不到 pill 就悄悄被重置。

@@ -106,7 +106,7 @@
   <link rel="modulepreload" href="js/core/events-data.js" />
   <link rel="modulepreload" href="js/core/event-match.js" />
   <link rel="modulepreload" href="js/ui/sort-widget.js" />
-  <link rel="modulepreload" href="js/ui/filter-widget.js" />
+  <link rel="modulepreload" href="js/ui/search-panel.js" />
   <link rel="modulepreload" href="js/ui/basemap.js" />
   <!-- 開場畫面（樣式見 style.css「開場畫面」；app.html／events-app.html 兩份要一致）：
        同一個分頁只在剛進網站時出現一次，站內換頁、重新整理都不再出現。
@@ -174,18 +174,27 @@
   <div class="toolbar">
     <div class="search-box search-box-desktop">
       <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
-      <input type="text" id="searchInput" placeholder="搜尋 作品、縣市、場地..." />
+      <input type="text" id="searchInput" placeholder="搜尋 作品、店名、縣市..." />
       <button class="search-clear-btn" id="clearSearch" aria-label="清除搜尋"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg></button>
     </div>
+    <div class="filter-btn" id="filterBtn"></div>
     <div class="search-box search-box-mobile">
       <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
-      <input type="text" id="searchInputMobile" placeholder="搜尋 作品、縣市、場地..." />
+      <input type="text" id="searchInputMobile" placeholder="搜尋 作品、店名、縣市..." />
       <button class="search-clear-btn" id="clearSearchMobile" aria-label="清除搜尋"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="m480-429 116 116q11 11 25.5 10.5T647-314q11-11 11-25.5T647-365L531-480l116-116q11-11 11-25.5T647-647q-11-11-25.5-11T596-647L480-531 364-647q-11-11-25-11t-25 11q-11 11-11 25.5t11 25.5l115 116-116 116q-11 11-10.5 25t11.5 25q11 11 25.5 11t25.5-11l115-115Zm0 333q-79 0-149-30t-122.5-82.5Q156-261 126-331T96-480q0-80 30-149.5t82.5-122Q261-804 331-834t149-30q80 0 149.5 30t122 82.5Q804-699 834-629.5T864-480q0 79-30 149t-82.5 122.5Q699-156 629.5-126T480-96Z"/></svg></button>
     </div>
-    <div class="count-badge"><strong id="countBadge">0</strong> 筆</div>
+    <div class="filter-btn" id="filterBtnIcon"></div>
   </div>
 
-  <div class="filter-bar" id="filterBar"></div>
+  <!-- 筆數｜活動頁也有結果時的連結（search.js）｜排序（sort-widget.js 補進來）。
+       991px 以下的「篩選」在搜尋框右邊（#filterBtnIcon，手機只有圖示）。
+       桌機的排序顯示在搜尋框那一排（見 style.css 的 #filterBar） -->
+  <div class="filter-bar" id="filterBar">
+    <div class="result-line">
+      <div class="count-badge"><strong id="countBadge">0</strong> 筆機台</div>
+      <a class="filter-pill" id="otherPageLink" href="/events" hidden><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m480-399 66 52q9 7 18 .5t6-17.5l-26-82 66-55q8-7 5-17t-14-10h-79l-28-81q-4-10-14-10t-14 10l-28 81h-79q-11 0-14 10t5 17l66 55-26 82q-3 11 6 17.5t18-.5l66-52ZM140-160q-25 0-42.5-17.5T80-220v-132q0-10 5.5-17.5T100-380q31-11 48.5-39.5T166-480q0-31-17.5-60T100-580q-9-3-14.5-10.5T80-608v-132q0-25 17.5-42.5T140-800h680q25 0 42.5 17.5T880-740v132q0 10-5.5 17.5T860-580q-31 11-48.5 40T794-480q0 32 17.5 60.5T860-380q9 3 14.5 10.5T880-352v132q0 25-17.5 42.5T820-160H140Zm0-60h680v-109q-38-26-62-65t-24-86q0-47 24-86t62-65v-109H140v109q39 26 62.5 65t23.5 86q0 47-23.5 86T140-329v109Zm340-260Z"/></svg><span></span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
   </div>
   <!-- /#topBar -->
 
@@ -210,18 +219,6 @@
   </nav>
 
 
-  <div class="filter-sheet-overlay" id="filterSheetOverlay">
-    <div class="filter-sheet" id="filterSheet" onclick="event.stopPropagation()">
-      <div class="filter-sheet-header">
-        <span class="filter-sheet-title" id="filterSheetTitle"></span>
-        <button class="filter-sheet-close" id="filterSheetClose" aria-label="關閉"><svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M480-429 316-265q-11 11-25 10.5T266-266q-11-11-11-25.5t11-25.5l163-163-164-164q-11-11-10.5-25.5T266-695q11-11 25.5-11t25.5 11l163 164 164-164q11-11 25.5-11t25.5 11q11 11 11 25.5T695-644L531-480l164 164q11 11 11 25t-11 25q-11 11-25.5 11T644-266L480-429Z"/></svg></button>
-      </div>
-      <div class="filter-sheet-body">
-        <div class="filter-panel-hint" id="filterSheetHint" style="display:none;"></div>
-        <div class="filter-sheet-options" id="filterSheetOptions"></div>
-      </div>
-    </div>
-  </div>
   <div class="filter-sheet-overlay" id="sortSheetOverlay">
     <div class="filter-sheet" id="sortSheet" onclick="event.stopPropagation()">
       <div class="filter-sheet-header">
@@ -238,6 +235,10 @@
     <!-- Grid View -->
     <div id="gridView">
       <div class="ptr-indicator" id="ptrIndicator"><div class="ptr-spinner"><img class="ptr-still" src="images/loading-pin.svg#still" width="41" height="56" alt="" fetchpriority="low" /><img class="ptr-bounce" src="images/loading-pin.svg" width="41" height="56" alt="" fetchpriority="low" /></div></div>
+      <!-- 手機、平板：同活動頁列表的位置，隨卡片捲動；全形空白先佔住一行（行高同中文字），時間載入後卡片才不會被往下推 -->
+      <div class="last-updated-list-row" data-nosnippet>
+        <div class="last-updated-list" id="listLastUpdated">&#12288;</div>
+      </div>
       <div class="grid" id="grid">
         <!-- skeleton：renderGrid() 會整段 innerHTML 覆蓋；main.js 載入失敗後重試時會還原這份 -->
         <span class="sk-sr" role="status">載入中…</span>
@@ -344,6 +345,7 @@
   <script type="module" src="js/pages/machines/sort.js"></script>
   <script type="module" src="js/ui/map.js"></script>
   <script type="module" src="js/pages/machines/filters.js"></script>
+  <script type="module" src="js/pages/machines/search.js"></script>
   <script type="module" src="js/shared/visitor.js"></script>
   <script type="module" src="js/pages/machines/scroll.js"></script>
 </body>

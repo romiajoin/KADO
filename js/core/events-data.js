@@ -117,3 +117,56 @@ export async function loadEvents() {
   }
   return allEvents;
 }
+
+// =============================================
+// 同標題＋同期間＝同一檔活動（多地點只算一個）。活動頁和搜尋建議共用
+// =============================================
+const eventKey = (ev) => `${ev.title}\u0000${ev.period}`;
+
+export function groupEvents(events, keyOf = eventKey) {
+  const map = new Map();
+  events.forEach((ev) => {
+    const key = keyOf(ev);
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        title: ev.title,
+        category: ev.category,
+        period: ev.period,
+        start: ev.start,
+        end: ev.end,
+        image: ev.image,
+        locations: [],
+      });
+    }
+    const group = map.get(key);
+
+    if (ev.start < group.start) group.start = ev.start;
+    if (ev.end > group.end) group.end = ev.end;
+    group.locations.push(ev);
+  });
+  return Array.from(map.values());
+}
+
+// 這檔活動的獨立頁網址：代表 ID 取最早產生的永久ID，規則要跟 api/_lib/events.js 的 buildGroups() 一致
+export function groupHref(group) {
+  const permId = group.locations.map((l) => l.permId).filter(Boolean).sort()[0];
+  return permId ? `/events/${encodeURIComponent(permId)}` : '/events';
+}
+
+export function isGroupEnded(group) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return group.end < today;
+}
+
+// 活動數：同一檔多地點只算一次，只算進行中和即將開始的。
+// 篩選結果全部都結束了才改算已結束的（ended = true），不然會寫「0 個」但下面有卡片
+export function countEvents(events) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const active = new Set();
+  const ended = new Set();
+  events.forEach((ev) => (ev.end >= today ? active : ended).add(eventKey(ev)));
+  return active.size || !ended.size ? { n: active.size, ended: false } : { n: ended.size, ended: true };
+}

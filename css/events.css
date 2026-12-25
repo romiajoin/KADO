@@ -48,38 +48,6 @@ body.events-standalone {
   flex-shrink: 0;
 }
 
-@media (max-width: 991px) {
-  .events-filter-row {
-    flex-wrap: wrap;
-  }
-
-  /* 月曆模式（.events-toolbar 顯示中）專屬：filter-scroll 上方多留 4px */
-  .events-filter-row:has(> .events-toolbar:not([hidden])) .filter-scroll {
-    margin-top: 0px;
-  }
-
-  /* 拼貼列表模式專屬：跟月曆模式的 padding-bottom 覆寫（見下方 991px 區塊）互不相干，
-     各自獨立控制，不會互相影響。數值現在跟 base 一樣是 16px，維持這條規則只是保留
-     「拼貼列表模式獨立控制」的意圖，之後 base 數值變動不會不小心波及這裡。 */
-  body:has(#eventsCollageListWrap:not([hidden])) .events-filter-row {
-    padding-bottom: 16px;
-  }
-}
-
-@media (max-width: 991px) {
-  .events-filter-row {
-    flex-wrap: wrap;
-  }
-
-  .events-filter-row .events-toolbar {
-    width: 100%;
-  }
-
-  .events-filter-row:has(> .events-toolbar:not([hidden])) {
-    padding-bottom: 12px;
-  }
-}
-
 .events-nav-group {
   display: flex;
   align-items: center;
@@ -119,29 +87,13 @@ body.events-standalone {
   color: var(--fill-black);
 }
 
-.events-filter-row .filter-bar {
-  background: none;
-  padding: 0;
-}
+.events-filter-row .filter-bar { background: none; padding: 0; }
 
-.events-filter-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-  padding: 0 20px 16px; /* 左右 20px：跟上一排的搜尋框、總覽／月曆切換對齊（css/style.css 桌機 .top-bar） */
-}
-
-.events-filter-row .filter-bar {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 這兩顆是二元切換（點擊 toggle active／再點一次取消），不像分類/作品/縣市
-   pill 有下拉面板，所以沒有 .pill-chevron／.filter-panel，但一樣有 active 時
-   顯示的清除（✕）icon（.pill-clear），沿用 style.css 既有的 .filter-pill／
-   .pill-icon／.pill-clear 顯示規則，不用額外補 CSS；padding 也直接吃
-   .filter-pill 預設值（右側已經留給 icon 的空間），不用另外覆寫。 */
+/* 快速篩選：打開時變藍並顯示 ✕（.pill-clear），沿用 style.css 的 .filter-pill */
+.events-quick { display: flex; align-items: center; gap: 8px; }
+.events-quick > * { flex: none; }
+.events-quick .filter-pill { height: 36px; padding: 0 14px 0 16px; }
+.events-quick .filter-pill.active { padding-right: 12px; }
 
 .events-weekday-row {
   display: grid;
@@ -491,17 +443,6 @@ body.events-standalone {
   margin-top: 12px;
 }
 
-.events-detail-badge-row {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 48px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .events-detail-type-badge {
   display: inline-flex;
   align-items: center;
@@ -542,20 +483,6 @@ body.events-standalone {
   border-color: var(--fill-blue);
   color: var(--fill-white);
   font-weight: 500;
-}
-
-.events-list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.events-section-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--fill-gray-64);
-  margin: 0 0 10px;
 }
 
 /* day-events-panel（當日活動 drawer）卡片清單：單欄 grid，卡片本身改沿用
@@ -879,6 +806,7 @@ body.events-standalone {
 
 .collage-card-pills .type-badge,
 .collage-card-pills .ending-badge,
+.collage-card-pills .distance-chip,
 .collage-card-pills .events-multi-pill {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
   white-space: nowrap;
@@ -891,13 +819,6 @@ body.events-standalone {
 
 .collage-card-body {
   padding: 16px 16px 16px;
-}
-
-.collage-card-status {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--fill-blue);
-  margin-bottom: 4px;
 }
 
 .collage-card-title {
@@ -1265,17 +1186,16 @@ body.events-standalone {
 /* =============================================
    手機活動頁精簡頂列（≤991px）：跟地圖頂列同一套 grid
    第 1 列：logo 小圖示｜搜尋框｜單顆圓鈕（切到「另一個檢視」）
-   第 2 列：篩選 pill＋快速篩選（可橫向捲動）｜筆數
-   第 3 列：總覽＝排序鈕｜格狀／列表排列；月曆＝上／下個月導覽
+   第 2 列：「篩選」按鈕＋快速篩選（可橫向捲動）
+   第 3 列：筆數｜機台連結｜排序｜格狀／列表排列；月曆＝上／下個月導覽｜筆數
    第 4 列：月曆的週幾標題列
-   header／.toolbar／.events-filter-row／#eventsFilterBar 都改 display:contents，
-   讓裡面的元素直接當 grid item，HTML 結構與 JS（搬快速篩選、sortWidget.render）完全不用動。
+   第 2、3 列是同一個 .events-result-line 折成兩行；排序鈕疊在第 3 列右邊，留在排列切換的左側
    ============================================= */
 @media (max-width: 991px) {
   #eventsTopBar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 44px; /* 第 3 欄固定跟圓鈕一樣寬（同地圖頂列），搜尋框才會長到最右邊 */
-    column-gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr) max-content var(--bar-h); /* logo｜搜尋框｜篩選｜月曆圓鈕（固定寬度，搜尋框才會長到最右邊） */
+    column-gap: 8px;
     row-gap: 12px;
     align-items: center;
     padding: 8px 16px 12px;
@@ -1294,36 +1214,98 @@ body.events-standalone {
 
   #eventsTopBar .logo { grid-column: 1; grid-row: 2; flex: none; }
   #eventsTopBar .logo-icon { width: 34px; height: 36px; object-fit: cover; object-position: left center; }
-  #eventsTopBar .search-box-mobile { grid-column: 2; grid-row: 2; height: 44px; padding: 0 16px; box-sizing: border-box; }
+  #eventsTopBar .search-box-mobile { grid-column: 2; grid-row: 2; }
   #eventsTopBar .search-box-mobile input { text-overflow: ellipsis; }
   #eventsTopBar .view-toggle {
-    grid-column: 3; grid-row: 2; justify-self: end;
+    grid-column: 4; grid-row: 2; justify-self: end;
     border: none; background: none; padding: 0; margin: 0; overflow: visible;
   }
   /* 兩顆 tab 只露出「沒選中」的那一顆（＝另一個檢視），變成白色圓鈕；切換時由 setView() 換 .active，不用改 JS */
   #eventsTopBar .view-btn.active { display: none; }
   #eventsTopBar .view-btn:not(.active) {
-    width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%;
     background: var(--fill-gray6); color: var(--fill-black);
   }
 
-  /* 筆數比 44px 寬，會往左溢出到欄間距裡，pill 捲動區右邊要留出位置（約 28px）避免重疊 */
-  #eventsTopBar .filter-scroll { grid-column: 1 / 3; grid-row: 3; min-width: 0; margin-right: 28px; }
-  #eventsTopBar .count-badge { grid-column: 3; grid-row: 3; justify-self: end; margin: 0; }
+  #eventsTopBar .events-result-line { grid-column: 1 / -1; grid-row: 3; min-width: 0; flex-wrap: wrap; gap: 12px 8px; }
+  #eventsTopBar .events-quick {
+    order: -1; flex: 0 0 calc(100% - 36px); box-sizing: border-box; margin: 0 0 0 -16px; padding: 0 0 0 16px; gap: 8px; /* 右邊留 52px 給排序鈕 */
+    overflow-x: auto; scrollbar-width: none;
+  }
+  #eventsTopBar .events-quick::-webkit-scrollbar { display: none; }
+  #eventsFilterBtn { display: none; }
+  #eventsFilterBtnIcon { grid-column: 3; grid-row: 2; width: var(--bar-h); height: var(--bar-h); max-width: none; }
+  #eventsTopBar .count-badge { margin: 0; min-height: 36px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   #eventsTopBar .count-badge strong { font-size: 16px; }
+  /* 排序鈕不在 .events-result-line 裡，疊在快速篩選那一排的最右邊 */
+  #eventsTopBar .sort-group { grid-column: 1 / -1; grid-row: 3; align-self: start; justify-self: end; margin: 0; }
+  #eventsTopBar .events-collage-toolbar { margin-left: auto; }
 
-  /* 第 3 列：總覽＝排序鈕＋排列切換；月曆＝月份導覽（兩者互斥顯示） */
-  #eventsTopBar .sort-group { grid-column: 1 / 3; grid-row: 4; justify-self: start; margin: 0; }
-  #eventsTopBar .sort-btn { width: auto; height: 36px; padding: 0 14px 0 12px; gap: 6px; }
-  #eventsTopBar .sort-btn .sort-label { display: flex; gap: 4px; }
-  #eventsTopBar .events-collage-toolbar { grid-column: 3; grid-row: 4; justify-self: end; }
-  #eventsTopBar .events-toolbar { grid-column: 1 / 3; grid-row: 4; justify-self: start; width: auto; }
-  /* 月曆模式（月份導覽顯示中）：筆數下移到導覽同一列的最右邊，pill 那一列改用滿整行寬度 */
-  #eventsTopBar:has(> .events-filter-row > .events-toolbar:not([hidden])) .count-badge { grid-row: 4; }
-  #eventsTopBar:has(> .events-filter-row > .events-toolbar:not([hidden])) .filter-scroll { grid-column: 1 / -1; margin-right: 0; }
-
-  #eventsTopBar .events-weekday-row { grid-row: 5; margin: 0; }
+  #eventsTopBar .events-weekday-row { grid-row: 4; margin: 0; }
 }
 
 /* 活動卡片改成真正的連結（/events/<永久ID>）：外觀不變，補上鍵盤焦點框 */
 .collage-card:focus-visible { outline: 2px solid var(--fill-blue); outline-offset: -2px; border-radius: 8px; }
+
+/* =============================================
+   搜尋＋篩選（面板樣式在 style.css 的「搜尋建議＋篩選面板」，全站共用；這裡只有活動頁頂列的位置）
+   ============================================= */
+.events-other-link { gap: 6px; height: 36px; padding: 0 12px; text-decoration: none; flex: none; }
+.events-other-link[hidden] { display: none; }
+.events-other-link svg { flex: none; width: 20px; height: 20px; }
+.events-other-link svg:last-child { width: 16px; height: 16px; }
+
+@media (min-width: 992px) {
+  /* 同機台頁的 #topBar：第一排搜尋框｜篩選｜排序｜（空白）｜總覽月曆切換，第二排筆數。
+     最後一欄用 max-content，空間不夠時先縮搜尋框 */
+  #eventsTopBar { grid-template-columns: minmax(200px, 380px) max-content max-content minmax(0, 1fr) max-content; column-gap: 8px; }
+  #eventsTopBar .events-filter-row,
+  #eventsTopBar #eventsFilterBar { display: contents; }
+  #eventsTopBar .search-box-desktop { width: auto; }
+  #eventsTopBar .header-right .view-toggle { grid-column: 5; height: var(--bar-h); }
+  #eventsFilterBtn { grid-column: 2; grid-row: 2; justify-self: start; max-width: 300px; margin: 20px 0 16px; }
+  #eventsFilterBtnIcon { display: none; }
+  #eventsTopBar .sort-group { grid-column: 3; grid-row: 2; margin: 20px 0 16px; }
+  #eventsTopBar .sort-btn { height: var(--bar-h); }
+  #eventsTopBar .events-result-line { grid-column: 1 / -1; grid-row: 3; min-height: 48px; padding: 0 20px 12px; gap: 8px; }
+  #eventsTopBar .count-badge { margin: 0 8px 0 0; font-size: 16px; } /* 筆數到第一顆按鈕 16px，按鈕之間 8px */
+  #eventsTopBar .count-badge strong { font-size: 18px; }
+  #eventsTopBar .events-toolbar,
+  #eventsTopBar .events-collage-toolbar { margin-left: auto; }
+  #eventsTopBar .events-weekday-row { grid-row: 4; }
+  .events-standalone .search-backdrop { inset: var(--events-top-bar-height, 175px) 0 0 var(--side-nav-w); }
+}
+/* 手機：第一排搜尋框｜篩選（同機台頁，只有圖示，樣式在 style.css）｜月曆，第二排快速篩選｜排序，第三排筆數｜機台｜排列切換 */
+@media (max-width: 639px) {
+  /* 月曆沒有排序和排列切換：第二排筆數｜快速篩選｜機台連結，第三排月份，箭頭在左右兩端 */
+  #eventsTopBar .events-result-line:has(.events-toolbar:not([hidden])) .events-quick { order: 0; flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; }
+  #eventsTopBar .events-toolbar:not([hidden]) { order: 1; flex: 0 0 100%; }
+  #eventsTopBar .events-toolbar .events-nav-group { flex: 1; justify-content: space-between; }
+}
+/* 手機月曆那一排放不下時，機台連結省掉圖示：窄手機一律省，一般手機在快速篩選打開（多了 ✕）時省 */
+@media (max-width: 374px) {
+  .events-result-line:has(.events-toolbar:not([hidden])) #eventsOtherLink { padding: 0 10px; gap: 4px; }
+  .events-result-line:has(.events-toolbar:not([hidden])) #eventsOtherLink svg:first-child { display: none; }
+}
+@media (max-width: 429px) {
+  .events-result-line:has(.events-toolbar:not([hidden])):has(.quick-filter-pill.active) #eventsOtherLink { padding: 0 10px; gap: 4px; }
+  .events-result-line:has(.events-toolbar:not([hidden])):has(.quick-filter-pill.active) #eventsOtherLink svg:first-child { display: none; }
+}
+/* 平板：「篩選」有文字，其他全部排成一排 */
+@media (min-width: 640px) and (max-width: 991px) {
+  #eventsFilterBtnIcon { width: auto; max-width: 280px; }
+  #eventsTopBar .events-result-line { flex-wrap: nowrap; }
+  #eventsTopBar .events-quick { order: 0; flex: none; margin: 0 0 0 4px; padding: 0; overflow: visible; }
+  #eventsTopBar .sort-group { margin-right: 80px; } /* 排列切換寬 72px＋間距 8px */
+  #eventsTopBar .events-toolbar { margin-left: auto; } /* 月曆：順序同桌機，筆數在左、月份在右 */
+}
+@media (min-width: 640px) and (max-width: 719px) {
+  /* 條件全開時這一排剛好放滿，排序只留圖示、機台連結省掉圖示 */
+  #eventsTopBar .sort-btn { width: 44px; justify-content: center; padding: 0; }
+  #eventsTopBar .sort-label { display: none; }
+  #eventsOtherLink { padding: 0 10px; gap: 4px; }
+  #eventsOtherLink svg:first-child { display: none; }
+}
+@media (max-width: 359px) {
+  #eventsOtherLink { display: none; } /* 很窄的手機放不下，會跟排列切換擠在一起 */
+}

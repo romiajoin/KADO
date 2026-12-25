@@ -8,9 +8,10 @@
 // =============================================
 
 import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, CLOSE_BTN_ICON_SVG, machineReportButtonsHtml, GMAPS_PIN_SVG, infoListHtml, formatPerDraw, mapsQuery, worksCountText } from '../shared/utils.js';
-import { getEndingBadge } from './grid.js';
+import { getEndingBadge, distanceChipHtml } from './grid.js';
 import { driveUrlToImage } from '../shared/utils.js';
-import { allLocations, currentFiltered } from '../core/main.js';
+import { currentFiltered } from '../core/main.js';
+import { emptyStateHtml } from '../pages/machines/search.js';
 import { machineTitleHtml } from '../core/event-match.js';
 import { addBasemap } from './basemap.js';
 import { initMobileMapUi, onMobileDataChanged, onMobileMarkerClick, onMobileEmptyMapTap, resetMobileMapUi } from './map-mobile.js';
@@ -23,7 +24,6 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
     let lastSelectedLocId = null; // 關閉詳情、回到列表時，捲到「最後」選中那台的卡片位置（會隨切換不斷更新，不是最一開始點的那張）
     let currentMapData = []; // 目前地圖上繪製的資料集（給側邊欄「預設列表」使用，篩選變動時同步更新）
     let desktopDetailOpen = false; // 桌機側欄正在顯示某台詳情（GA detail_panel_close 用）
-    let anyPopupOpen = false; // 目前地圖上是否有任何 cluster popup 開著（桌機）
 
     // 給 map-mobile.js 用：目前畫在地圖上的資料集（篩選後）
     export function getCurrentMapData() { return currentMapData; }
@@ -96,7 +96,6 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       // 手動 pan-to-fit：Leaflet 原生 autoPan 在 max-height+overflow 下量不準
       // 改在 popupopen 後用 rAF 拿到真實 render 尺寸再算位移
       map.on('popupopen', function(e) {
-        anyPopupOpen = true;
         const container = e.popup.getElement();
         if (!container) return;
         requestAnimationFrame(() => {
@@ -123,7 +122,6 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       // popup 被關閉（不管是側欄 X 觸發的、還是使用者直接再點一次同一個聚合 marker 讓 Leaflet 原生切換關閉）
       // 都順便把側欄／sheet 收回列表，避免「popup 已經關了，畫面卻還停在剛剛那台的詳情」這種不同步的狀態。
       map.on('popupclose', () => {
-        anyPopupOpen = false;
         if (isMobileMapLayout()) return; // 手機不開 cluster popup，同地點多台改走輪播（map-mobile.js）
         closeDetailPanel(false, 'popup_native_close');
       });
@@ -138,7 +136,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
         }
       });
 
-      renderMapLocations(currentFiltered.length ? currentFiltered : allLocations);
+      renderMapLocations(currentFiltered); // 0 筆就不放圖釘，顯示找不到
     }
 
     // =============================================
@@ -404,9 +402,9 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       const list = document.getElementById('locationList');
       if (!list) return;
       if (!currentMapData.length) {
-        if (list.querySelector('.sk-card')) return; // 資料還沒回來：保留 skeleton，不要先顯示「找不到」
+        if (!document.documentElement.classList.contains('data-ready') && list.querySelector('.sk-card')) return; // 資料還沒回來：保留 skeleton，不要先顯示「找不到」
         list.classList.remove('card-grid');
-        list.innerHTML = '<div class="sidebar-placeholder">找不到符合的地點 இдஇ</div>';
+        list.innerHTML = emptyStateHtml(); // 說明和建議按鈕同列表模式
         return;
       }
       list.classList.add('card-grid'); // 卡片清單才依寬度自動算欄數
@@ -434,7 +432,7 @@ window.closeDetailPanel = closeDetailPanel; // 給 buildDetailContentHtml 動態
       return `
         <div class="loc-card" data-loc-id="${loc.id}">
           <div class="card-badge-row">
-            ${typeBadge}
+            <div class="card-type-badges">${typeBadge}${distanceChipHtml(loc)}</div>
             ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
           </div>
           <div class="loc-name">${loc.name}</div>

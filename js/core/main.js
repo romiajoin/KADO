@@ -5,13 +5,15 @@
 // 同時同步 grid 跟地圖」的協調中心。
 // =============================================
 
-import { getDeviceType, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, createLightbox, handleMachineReportClick, matchesSearch, VISIT_ENTRY } from '../shared/utils.js';
-import { aliasesOf } from '../shared/work-aliases.js';
+import { getDeviceType, buildLastUpdatedText, renderLastUpdated, fetchSheetCsv, createLightbox, handleMachineReportClick, VISIT_ENTRY } from '../shared/utils.js';
 import { loadEvents } from './events-data.js';
 import { matchMachineToEventRow, stripNoEventLinkTag } from './event-match.js';
 import { renderGrid, appendMoreCards, sortLocations } from '../ui/grid.js';
 import { restoreReturnPosition } from '../pages/machines/return-state.js';
-import { buildFilterOptions, renderFilterBar, FILTER_CONFIG, filterState } from '../pages/machines/filters.js';
+import { buildFilterOptions, FILTER_CONFIG, filterState, matchLocation } from '../pages/machines/filters.js';
+import { refreshSearchUi, refreshAfterEvents } from '../pages/machines/search.js';
+import { renderSortControl } from '../pages/machines/sort.js';
+import { onTyped } from '../ui/search-panel.js';
 import { map, renderMapLocations, initMap, isMobileMapLayout, openDesktopSidebar } from '../ui/map.js';
 import { openMobileMachine } from '../ui/map-mobile.js';
 import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } from '../pages/machines/scroll.js';
@@ -44,6 +46,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     // =============================================
     // auto：頁面初始化或網址參數還原時由程式切換，不是使用者按的，不送 view_toggle
     function setView(view, { auto = false } = {}) {
+      const changed = !document.getElementById(view === 'map' ? 'btnMap' : 'btnGrid').classList.contains('active'); // 重複按目前的檢視不算切換
       document.getElementById('btnGrid').classList.toggle('active', view === 'grid');
       document.getElementById('btnMap').classList.toggle('active', view === 'map');
       document.getElementById('gridView').classList.toggle('active', view === 'grid');
@@ -51,7 +54,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       document.body.classList.toggle('map-view', view === 'map');
       resetTopBarScrollState();
 
-      if (!auto) {
+      if (!auto && changed) {
         gtag('event', 'view_toggle', { view_mode: view, device: getDeviceType() });
       }
 
@@ -143,7 +146,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         // 先只用機台分頁自己的時間顯示「最後更新」；活動分頁較新時，等活動請求回來再換（見下方 applyEventsData）
         const setLastUpdated = (eventsRaw) => {
           const lastUpdatedText = buildLastUpdatedText(machineLastUpdatedRaw, eventsRaw);
-          renderLastUpdated(document.getElementById('lastUpdated'), lastUpdatedText);
+          // #lastUpdated（桌機側欄）／#listLastUpdated（手機、平板列表上方）同步更新
+          ['lastUpdated', 'listLastUpdated'].forEach(id => renderLastUpdated(document.getElementById(id), lastUpdatedText));
         };
         setLastUpdated('');
 
@@ -171,7 +175,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
         }).filter(loc => loc.name && !isNaN(loc.lat) && !isNaN(loc.lng));
 
         allLocations = locations;
-        currentFiltered = sortLocations(locations);
+        // 背景刷新／下拉刷新時可能已經有搜尋或篩選，照目前的條件畫，不能把列表變回全部
+        currentFiltered = sortLocations(locations.filter(loc => matchLocation(loc, { keyword: document.getElementById('searchInput').value.trim() })));
         renderGrid(currentFiltered);
         document.documentElement.classList.add('data-ready'); // 筆數這時才顯示（見 style.css .count-badge）
         window.__hideSplash?.(); // 收掉開場畫面（見 app.html <head>）
@@ -185,7 +190,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
           if (map) renderMapLocations(currentFiltered);
         }
         buildFilterOptions(locations);
-        renderFilterBar();
+        renderSortControl(document.getElementById('filterBar'));
+        refreshSearchUi();
         // filter-bar 是非同步塞進來的 pill，會撐高 #topBar 的實際高度；
         // initTopBarScroll() 在資料回來前就量過一次（那時 filter-bar 還是空的），
         // 這裡補量一次，避免 mobile 列表模式下 #gridView 的 padding-top 沒跟上，
@@ -215,6 +221,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
             loc.note = stripNoEventLinkTag(loc.note); // 顯示用備註要拿掉手動排除標記本身
           });
           if (eventsRaw) setLastUpdated(eventsRaw);
+          refreshAfterEvents();
         };
         const eventsDataReady = applyEventsData().catch(err => console.error('活動資料比對失敗：', err));
         // ?id= 單一機台分享連結會立刻開地圖詳情、標題連結需要比對結果，這個情況要等活動資料；其他情況不等
@@ -277,17 +284,11 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
             const q = params.get('q');
             const hasFilterParams = FILTER_CONFIG.some(cfg => params.get(cfg.key));
             if (q || hasFilterParams) {
-              if (q) {
-                document.getElementById('searchInput').value = q;
-                document.getElementById('searchInputMobile').value = q;
-                document.getElementById('clearSearch').style.display = 'block';
-                document.getElementById('clearSearchMobile').style.display = 'block';
-              }
+              if (q) setKeyword(q);
               FILTER_CONFIG.forEach(cfg => {
                 const val = params.get(cfg.key);
                 if (val) filterState[cfg.key] = val.split(',').filter(Boolean);
               });
-              renderFilterBar(); // 依還原後的 filterState 重新畫 pill 選中狀態
               if (urlView === 'map') setView('map', { auto: true });
               applyFilters();
               // GA: search_url_restored（帶著搜尋/篩選參數的網址被打開，狀態被還原）
@@ -298,6 +299,8 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
                 view: urlView === 'map' ? 'map' : 'grid',
                 device: getDeviceType(),
               });
+            } else if (urlView === 'map') {
+              setView('map', { auto: true }); // 沒有搜尋、篩選，只是在地圖模式重新整理
             }
           }
           restoreReturnPosition(appendMoreCards); // 從地點頁按上一頁回來時，接回原本看到的卡片
@@ -365,17 +368,11 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     export function applyFilters() {
       const kw = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
-      currentFiltered = allLocations.filter(loc => {
-        const matchFilters = FILTER_CONFIG.every(cfg => {
-          const selected = filterState[cfg.key];
-          return selected.length === 0 || selected.includes(loc[cfg.field]);
-        });
-        const matchKw = matchesSearch(kw, [loc.name, loc.addr, loc.city, loc.venue, loc.character, loc.edition, ...aliasesOf(loc.character.split('、').map(s => s.trim()))]);
-        return matchFilters && matchKw;
-      });
+      currentFiltered = allLocations.filter(loc => matchLocation(loc, { keyword: kw }));
       currentFiltered = sortLocations(currentFiltered);
       renderGrid(currentFiltered);
       syncCount(currentFiltered.length);
+      refreshSearchUi();
       syncSearchUrl(); // 網址列即時反映目前的搜尋/篩選狀態，複製網址列就等於分享這個結果
 
       // 手機地圖的卡片輪播由 renderMapLocations → map-mobile.js onMobileDataChanged 重排；
@@ -414,8 +411,20 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
       }, 800);
     }
 
-    function handleSearch(kw) {
-      applyFilters();
+    // 寫入搜尋字：桌機、手機兩個搜尋框和清除鈕一起更新。
+    // typing：在手機的搜尋面板裡打字，走跟直接在搜尋框打字一樣的流程（記 GA、套用篩選）
+    export function setKeyword(value, { typing = false } = {}) {
+      // 值一樣就不要再寫一次，注音選字中會被打斷
+      ['searchInput', 'searchInputMobile'].forEach((id) => {
+        const input = document.getElementById(id);
+        if (input.value !== value) input.value = value;
+      });
+      document.getElementById('clearSearch').style.display = value ? 'block' : 'none';
+      document.getElementById('clearSearchMobile').style.display = value ? 'block' : 'none';
+      if (typing) {
+        trackSearch(value.trim().toLowerCase());
+        applyFilters();
+      }
     }
 
 
@@ -430,43 +439,17 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     }
 
     document.getElementById('searchInput').addEventListener('focus', function() {
+      if (this.dataset.refocus) return; // 按清除或 Esc 後游標自動回來，不算點搜尋框（見 search-panel.js）
       gtag('event', 'search_box_focus', { source: 'desktop_toolbar', device: getDeviceType() });
     });
-    document.getElementById('searchInput').addEventListener('input', function () {
-      document.getElementById('clearSearch').style.display = this.value ? 'block' : 'none';
-      trackSearch(this.value.trim().toLowerCase());
-      applyFilters();
-    });
+    onTyped(document.getElementById('searchInput'), (value) => setKeyword(value, { typing: true }));
 
     document.getElementById('searchInputMobile').addEventListener('focus', function() {
+      if (this.dataset.refocus) return;
       gtag('event', 'search_box_focus', { source: 'mobile_toolbar', device: getDeviceType() });
     });
-    document.getElementById('searchInputMobile').addEventListener('input', function () {
-      document.getElementById('clearSearchMobile').style.display = this.value ? 'block' : 'none';
-      document.getElementById('searchInput').value = this.value;
-      document.getElementById('clearSearch').style.display = this.value ? 'block' : 'none';
-      trackSearch(this.value.trim().toLowerCase());
-      applyFilters();
-    });
 
-    document.getElementById('clearSearch').addEventListener('click', function () {
-      document.getElementById('searchInput').value = '';
-      document.getElementById('searchInputMobile').value = '';
-      this.style.display = 'none';
-      document.getElementById('clearSearchMobile').style.display = 'none';
-      applyFilters(); // sheet 層級的處理（還原搜尋前那一層）已經在 applyFilters 內部做了，這裡不用再另外蓋一次
-      // GA: search_clear
-      gtag('event', 'search_clear', { source: 'desktop_toolbar', device: getDeviceType() });
-    });
-    document.getElementById('clearSearchMobile').addEventListener('click', function () {
-      document.getElementById('searchInputMobile').value = '';
-      document.getElementById('searchInput').value = '';
-      this.style.display = 'none';
-      document.getElementById('clearSearch').style.display = 'none';
-      applyFilters();
-      // GA: search_clear
-      gtag('event', 'search_clear', { source: 'mobile_toolbar', device: getDeviceType() });
-    });
+    // 清除鈕（clearSearch／clearSearchMobile）由 search-panel.js 處理
 
     // =============================================
     // 🖱️ 事件委派（圖片放大、作品標籤、地圖連結、回報）
@@ -561,10 +544,7 @@ import { initTopBarScroll, resetTopBarScrollState, updateTopBarHeightExternal } 
     // renderMapLocations() → closeDetailPanel(true)，自動收回顯示篩選後的地點，使用者留在地圖模式。
     export function filterByCharacter(character, machineId, source) {
       window.closeDetailPanel(true); // 立刻收合詳情面板，不用等 applyFilters 內部觸發，避免畫面短暫顯示新結果還沒同步的舊詳情
-      document.getElementById('searchInput').value = character;
-      document.getElementById('searchInputMobile').value = character;
-      document.getElementById('clearSearch').style.display = 'block';
-      document.getElementById('clearSearchMobile').style.display = 'block';
+      setKeyword(character);
       applyFilters();
       // GA: character_tag_click（作品標籤點擊，快速篩出同作品機台的使用頻率）
       gtag('event', 'character_tag_click', {

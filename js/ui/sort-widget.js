@@ -1,21 +1,20 @@
 // sort-widget.js — 通用排序元件核心，從 sort.js 抽出，見 CLAUDE.md「共用 UI 元件抽出」
 
+// 手機（639px 以下）用底部 sheet，平板和桌機用按鈕下方的小選單；分界同 CSS
+const isPhone = () => window.matchMedia('(max-width: 639px)').matches;
+
 export function createSortWidget({
-  options,              // [{ key, label1, label2, text, isDistance? }]
+  options,              // [{ key, text, isDistance? }]
   initialKey,
   sheetOverlayId,
   sheetHintId,
   sheetOptionsId,
   sheetCloseId,
-  isMobileLayout,
   onChange,              // (key, userCoords) => {}：選取狀態真的改變時呼叫，由呼叫方自己重新排序＋渲染
   gaPrefix = 'sort',
-  // 跟篩選面板互相關閉用的 hook（比照 filter-widget.js 的 onTogglePanel／onOpenSheet／
-  // onOutsideClose／onResizeClose，方向相反：這裡換排序元件在開啟時通知呼叫方去關篩選）
+  // 打開排序時通知呼叫方，去關掉搜尋／篩選面板
   onTogglePanel = () => {},
   onOpenSheet = () => {},
-  onOutsideClose = () => {},
-  onResizeClose = () => {},
 }) {
   // geo_permission_result 首頁維持原名（gaPrefix 預設 'sort'）；活動頁 gaPrefix='events_sort' 則變成
   // events_sort_geo_permission_result，讓兩頁的定位授權結果在 GA 裡分得開
@@ -34,12 +33,8 @@ export function createSortWidget({
     group.innerHTML = `
       <button class="sort-btn" id="sortBtn" type="button">
         <span class="visually-hidden">排序</span>
-        <span class="sort-label">
-          <span id="sortLabel1"></span>
-          <span id="sortLabel2"></span>
-        </span>
-        <svg class="pill-chevron" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M461-403 318.88-545.19q-2.94-2.95-4.41-6.38Q313-555 313-558.5q0-7 4.95-12.25T331-576h298q8.1 0 13.05 5.4Q647-565.2 647-558q0 1-5.88 12.77L499-403q-4 4-9 6t-10 2q-5 0-10-2t-9-6Z"/></svg>
-        <svg class="sort-icon-mobile" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M180-264q-15.3 0-25.65-10.29Q144-284.58 144-299.79t10.35-25.71Q164.7-336 180-336h168q15.3 0 25.65 10.29Q384-315.42 384-300.21t-10.35 25.71Q363.3-264 348-264H180Zm.29-180q-15.29 0-25.79-10.29t-10.5-25.5q0-15.21 10.34-25.71t25.63-10.5h359.74q15.29 0 25.79 10.29t10.5 25.5q0 15.21-10.34 25.71T540.03-444H180.29ZM180-624q-15.3 0-25.65-10.29Q144-644.58 144-659.79t10.35-25.71Q164.7-696 180-696h600q15.3 0 25.65 10.29Q816-675.42 816-660.21t-10.35 25.71Q795.3-624 780-624H180Z"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M180-264q-15.3 0-25.65-10.29Q144-284.58 144-299.79t10.35-25.71Q164.7-336 180-336h168q15.3 0 25.65 10.29Q384-315.42 384-300.21t-10.35 25.71Q363.3-264 348-264H180Zm.29-180q-15.29 0-25.79-10.29t-10.5-25.5q0-15.21 10.34-25.71t25.63-10.5h359.74q15.29 0 25.79 10.29t10.5 25.5q0 15.21-10.34 25.71T540.03-444H180.29ZM180-624q-15.3 0-25.65-10.29Q144-644.58 144-659.79t10.35-25.71Q164.7-696 180-696h600q15.3 0 25.65 10.29Q816-675.42 816-660.21t-10.35 25.71Q795.3-624 780-624H180Z"/></svg>
+        <span class="sort-label" id="sortLabel"></span>
       </button>
       <div class="sort-panel" id="sortPanel">
         <div class="sort-hint" id="sortPanelHint"></div>
@@ -60,7 +55,7 @@ export function createSortWidget({
 
     group.querySelector('#sortBtn').addEventListener('click', function handleSortBtnClick(e) {
       e.stopPropagation();
-      if (isMobileLayout()) {
+      if (isPhone()) {
         openMobileSheet();
       } else {
         toggleDesktopPanel();
@@ -72,12 +67,8 @@ export function createSortWidget({
 
   function updateSortDisplay() {
     const opt = options.find((o) => o.key === sortState);
-    const label1 = document.getElementById('sortLabel1');
-    const label2 = document.getElementById('sortLabel2');
-    if (label1 && label2 && opt) {
-      label1.textContent = opt.label1;
-      label2.textContent = opt.label2;
-    }
+    const label = document.getElementById('sortLabel');
+    if (label && opt) label.textContent = opt.text;
     document.querySelectorAll('.sort-option').forEach((btn) => {
       btn.classList.toggle('selected', btn.dataset.sort === sortState);
     });
@@ -152,10 +143,6 @@ export function createSortWidget({
   // =============================================
   // 🔽 定位權限（距離排序用）
   // =============================================
-  function geoPermissionDenied() {
-    return localStorage.getItem('geo_permission_denied') === 'true';
-  }
-
   function requestUserLocation() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
@@ -201,10 +188,7 @@ export function createSortWidget({
       applySortState(key);
       return;
     }
-    if (geoPermissionDenied()) {
-      showSortHint('請至瀏覽器設定開啟定位權限');
-      return;
-    }
+    // 每次都直接問瀏覽器，不先看 geo_permission_denied：使用者可能已經去設定打開定位
     requestUserLocation()
       .then((coords) => {
         userCoords = coords;
@@ -237,15 +221,9 @@ export function createSortWidget({
   const closeBtn = document.getElementById(sheetCloseId);
   if (closeBtn) closeBtn.addEventListener('click', () => closeMobileSheet('x_button'));
 
-  document.addEventListener('click', () => {
-    closeDesktopPanel('outside_click');
-    onOutsideClose();
-  });
+  document.addEventListener('click', () => closeDesktopPanel('outside_click'));
 
-  window.addEventListener('resize', () => {
-    closeDesktopPanel();
-    onResizeClose();
-  });
+  window.addEventListener('resize', () => closeDesktopPanel());
 
   return {
     render,

@@ -8,9 +8,10 @@
 // core.js。
 // =============================================
 
-import { getDeviceType, getEndDate, getStartDate, getEndingBadge, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, mapsQuery } from '../shared/utils.js';
+import { getDeviceType, getEndDate, getStartDate, getEndingBadge, haversineKm, formatKm, groupLocations, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, mapsQuery } from '../shared/utils.js';
 import { saveReturnState } from '../pages/machines/return-state.js';
 import { sortState, userCoords } from '../pages/machines/sort.js';
+import { emptyStateHtml } from '../pages/machines/search.js';
 // getEndingBadge 沿用自 utils.js，這裡重新 export 一次給 map.js 用
 export { getEndingBadge };
 
@@ -38,29 +39,6 @@ export { getEndingBadge };
       else setTimeout(fn, 50);
     }
 
-    // 同名稱＋同期間限定＋同場地的機台併成一張卡（例：同一個聖誕城裡 6 個作品）。
-    // 常態機（沒有期間限定）也併：名稱＋場地相同、且都沒有期間限定。沒填場地時改用城市＋地址比對；組別出現的位置以第一台為準，所以不影響排序結果。
-    // 一張卡片對應一個地點頁（/places/…），分組規則跟 api/_lib/places.js 的 buildPlaces() 要一致。
-    export function groupLocations(list) {
-      const out = [];
-      const map = new Map();
-      list.forEach((loc) => {
-        // 地點依據：有填場地就用場地；沒填場地時改用城市＋地址（去掉空白後比對）。沒有場地也沒有地址就不合併
-        const place = loc.venue
-          ? 'v:' + loc.venue
-          : loc.addr ? 'a:' + (loc.city || '') + (loc.addr || '').replace(/\s+/g, '') : '';
-        if (!place) { out.push({ loc, group: null }); return; }
-        const key = [loc.name, loc.limited || '', place].join('||');
-        const hit = map.get(key);
-        if (hit) { hit.group.push(loc); return; }
-        const item = { loc, group: [loc] };
-        map.set(key, item);
-        out.push(item);
-      });
-      out.forEach((it) => { if (it.group && it.group.length < 2) it.group = null; });
-      return out;
-    }
-
     export function renderGrid(rawData) {
       const data = groupLocations(rawData);
       const token = ++gridRenderToken;
@@ -71,7 +49,7 @@ export { getEndingBadge };
       document.getElementById('countBadge').textContent = rawData.length;
 
       if (data.length === 0) {
-        grid.innerHTML = '<div class="empty-state">找不到符合的地點 இдஇ</div>';
+        grid.innerHTML = emptyStateHtml();
         return;
       }
 
@@ -111,6 +89,12 @@ export { getEndingBadge };
       }
     }
 
+    // 選「離我最近」時，卡片上顯示離使用者多遠（列表和桌機地圖的側欄共用）
+    export function distanceChipHtml(loc) {
+      if (sortState !== 'distance_asc' || !userCoords) return '';
+      return `<span class="distance-chip">${formatKm(haversineKm(userCoords.lat, userCoords.lng, loc.lat, loc.lng))}</span>`;
+    }
+
     function buildGridCard(loc, i, group) {
       {
         // 用機台的永久 ID，伺服器會轉到那間店的地點頁並選到這一台：搜尋或篩選作品時，進去看到的就是那個作品
@@ -123,7 +107,7 @@ export { getEndingBadge };
         card.innerHTML = `
           <div class="card-top">
             <div class="card-badge-row">
-            <div class="card-type-badges">${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}</div>
+            <div class="card-type-badges">${(group ? [...new Set(group.map(g => g.type))] : [loc.type]).map(t => `<div class="type-badge ${machineTypeClass(t)}">${MACHINE_TYPE_BADGE_ICON[t] || ''} ${t}</div>`).join('')}${distanceChipHtml(loc)}</div>
             ${endingBadge ? `<div class="ending-badge">${endingBadge}</div>` : ''}
             </div>
             <div class="card-name"><a class="card-name-link" href="${placeHref}">${loc.name}</a></div>
@@ -170,12 +154,12 @@ export { getEndingBadge };
     export function sortLocations(arr) {
       const list = arr.slice();
 
-      if (sortState === 'distance_asc' || sortState === 'distance_desc') {
+      if (sortState === 'distance_asc') {
         if (!userCoords) return list; // 理論上選取距離排序前一定已經拿到座標，這裡是防呆
         list.sort((a, b) => {
           const da = haversineKm(userCoords.lat, userCoords.lng, a.lat, a.lng);
           const db = haversineKm(userCoords.lat, userCoords.lng, b.lat, b.lng);
-          return sortState === 'distance_asc' ? da - db : db - da;
+          return da - db;
         });
         return list;
       }

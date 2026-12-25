@@ -74,18 +74,22 @@ const visitorBannerHtml = `<div class="top-bar">
 
 const SECTIONS = {
   events: { home: '/events', placeholder: '搜尋 活動、作品、縣市、場地...', label: '搜尋活動、作品、縣市、場地' }, // 文字同 events-app.html
-  machines: { home: '/', placeholder: '搜尋 作品、縣市、場地...', label: '搜尋作品、縣市、場地' }, // 文字同 app.html
+  machines: { home: '/', placeholder: '搜尋 作品、店名、縣市...', label: '搜尋作品、店名、縣市' }, // 文字同 app.html
 };
 const navHtml = (section) => sharedHtml().nav.replace(`<a href="${SECTIONS[section].home}" class="app-nav-item"`, '$& aria-current="true"');
 
-// 搜尋框：外觀沿用總覽頁的 .search-box（css/style.css），送出後到該分頁的總覽顯示結果（?q=關鍵字，兩個總覽頁既有的功能）。
+// 「篩選」按鈕：內容要跟 js/ui/search-panel.js 的 renderFilterButton() 沒選條件時一樣；點了才由 js/shared/inner-search.js 載入篩選面板
+const filterButtonHtml = (id) => `<div class="filter-btn" id="${id}"><button type="button" class="filter-btn-main" data-act="open" aria-label="篩選" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2"/><circle cx="7.5" cy="14" r="2"/></svg><span>篩選</span></button></div>`;
+
+// 搜尋框＋「篩選」：外觀沿用總覽頁的 .search-box（css/style.css），送出後到該分頁的總覽顯示結果（?q=關鍵字，兩個總覽頁既有的功能）。
 // 用原生表單，沒有 JS 也能用。跟總覽頁一樣桌機、手機各放一個，由 CSS 決定顯示哪個
 function searchFormHtml(variant, section = 'events') {
   const { home, placeholder, label } = SECTIONS[section];
   return `<form class="search-box search-box-${variant} ev-search" action="${home}" method="get" role="search">
       <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor" style="flex-shrink:0"><path d="M384.03-336Q284-336 214-406t-70-170q0-100 70-170t170-70q100 0 170 70t70 170.03q0 40.39-12.5 76.18Q599-464 577-434l214 214q11 11 11 25t-11 25q-11 11-25.5 11T740-170L526-383q-30 22-65.79 34.5-35.79 12.5-76.18 12.5Zm-.03-72q70 0 119-49t49-119q0-70-49-119t-119-49q-70 0-119 49t-49 119q0 70 49 119t119 49Z"/></svg>
       <input type="text" name="q" placeholder="${placeholder}" aria-label="${label}" autocomplete="off" enterkeyhint="search">
-    </form>`;
+    </form>
+    ${filterButtonHtml(variant === 'mobile' ? 'innerFilterBtnMobile' : 'innerFilterBtn')}`;
 }
 
 // page：頁面代號，寫在 <body data-page>，給 js/shared/page-links.js 當 GA 的 source／from_page
@@ -123,6 +127,7 @@ function shell({ head, body, scripts = '', banner = false, section = 'events', p
   <script type="module" src="/js/shared/changelog.js"></script>
   <script type="module" src="/js/shared/back-to-top.js"></script>
   <script type="module" src="/js/shared/page-links.js"></script>
+  <script type="module" src="/js/shared/inner-search.js"></script>
   <script type="module" src="/js/shared/logo-hover.js"></script>
 </body>
 </html>`;

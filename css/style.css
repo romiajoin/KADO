@@ -72,7 +72,7 @@
       box-sizing: border-box;
       padding: 4px;
       background: none; border: 1px solid var(--fill-blue);
-      border-radius: 22px;
+      border-radius: 9999px;
       overflow: hidden;
     }
     .view-btn {
@@ -115,7 +115,8 @@
       display: flex; align-items: center;
       background: var(--fill-white);
       border-radius: 9999px; gap: 8px;
-      padding: 16px 16px;
+      box-sizing: border-box; height: var(--bar-h);
+      padding: 12px 16px;
       width: 400px;
       flex-shrink: 0;
     }
@@ -162,14 +163,6 @@
       display: flex; align-items: center; gap: 12px;
       flex-shrink: 0;
     }
-    /* 資料載入前 #filterBar 是空的，載入後才塞入 36px 高的 pill 列，會把整個內容區往下推（CLS）。
-       用 :empty 的偽元素先預留同樣高度；render 之後 bar 有子元素就不再 :empty，預留自動消失。 */
-    .filter-bar:empty::before { content: ''; display: block; height: 36px; }
-    .filter-scroll {
-      display: flex; align-items: center; gap: 12px;
-      min-width: 0;
-    }
-    .filter-pill-group { position: relative; flex-shrink: 0; }
     .filter-pill {
       display: inline-flex; align-items: center; gap: 2px;
       padding: 8px 12px 8px 16px;
@@ -191,16 +184,13 @@
     .filter-pill.active { background: var(--fill-blue); color: var(--fill-white); font-weight: 500; }
     .filter-pill .pill-icon { flex-shrink: 0; display: inline-flex; }
     .filter-pill .pill-clear { display: none; }
-    .filter-pill.active .pill-chevron { display: none; }
     .filter-pill.active .pill-clear { display: inline-flex; }
-    .filter-pill .pill-chevron { transition: transform 0.18s; }
-    .filter-pill.open .pill-chevron { transform: rotate(180deg); }
 
-    /* 排序按鈕（樣式同 filter-pill） */
+    /* 排序按鈕：圖示＋目前的排序，跟旁邊的「篩選」同一款 */
     .sort-group { position: relative; flex-shrink: 0; }
     .sort-btn {
-      display: inline-flex; align-items: center; gap: 2px;
-      padding: 8px 12px 8px 16px;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px 8px 12px;
       font-size: 14px;
       line-height: 1.2;
       font-family: 'Noto Sans TC', sans-serif;
@@ -213,49 +203,12 @@
       transition: background 0.18s, color 0.18s;
       white-space: nowrap;
     }
-    .sort-btn .sort-label { display: flex; align-items: center; gap: 0px; }
     @media (hover: hover) {
       .sort-btn:hover { color: var(--fill-blue); }
     }
-    .sort-btn .pill-chevron { flex-shrink: 0; transition: transform 0.18s; }
-    .sort-btn.open .pill-chevron { transform: rotate(180deg); }
-    .sort-btn .sort-icon-mobile { display: none; flex-shrink: 0; }
-    /* 991px 以下 .sort-label 直接隱藏（見手機版 .sort-btn 規則），故不再需要欄狀排列 */
+    .sort-btn svg { flex-shrink: 0; }
 
-    /* Desktop dropdown panel */
-    .filter-panel {
-      display: none;
-      position: absolute;
-      top: calc(100% + 8px);
-      left: 0;
-      background: var(--fill-white);
-      border-radius: 16px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-      padding: 20px;
-      width: max-content;
-      max-width: 320px;
-      max-height: 320px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      z-index: 1200;
-      /* 捲軸改細（6px）並從右 padding 扣掉同樣寬度（20→14），
-         有捲軸時內容可用寬度跟沒捲軸時一樣，選項排列（例如縣市三欄）不會被擠掉一欄 */
-      padding-right: 14px;
-      scrollbar-width: thin; /* Firefox */
-      scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
-    }
-    .filter-panel::-webkit-scrollbar { width: 6px; }
-    .filter-panel::-webkit-scrollbar-track { background: transparent; }
-    .filter-panel::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.22); border-radius: 999px; }
-    .filter-panel::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.4); }
-    .filter-panel.open { display: block; }
     .filter-panel-options { display: flex; flex-wrap: wrap; gap: 12px; }
-    .filter-panel-hint {
-      font-size: 12px;
-      color: var(--fill-gray-64);
-      margin-bottom: 16px;
-      font-family: 'Noto Sans TC', sans-serif;
-    }
     .filter-option {
       padding: 8px 16px;
       border-radius: 9999px;
@@ -271,22 +224,22 @@
     .filter-option:hover { background: var(--fill-blue-16); }
     .filter-option.selected { background: var(--fill-blue); color: var(--fill-white); font-weight: 500; }
 
-    /* Desktop sort dropdown（單選，樣式沿用 filter-panel，但選項為直式列表） */
+    /* 排序選單（單選，直式列表）：640px 以上是按鈕下方的小選單，手機是底部 sheet */
     .sort-panel {
       display: none;
       position: absolute;
       top: calc(100% + 8px);
-      right: 0;
+      left: 0; /* 平板的按鈕在最右邊，改成靠右對齊，見下面 640–991px */
       background: var(--fill-white);
       border-radius: 16px;
       box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-      padding: 20px;
+      padding: 12px;
       width: max-content;
       min-width: 160px;
       z-index: 1200;
     }
     .sort-panel.open { display: flex; flex-direction: column; }
-    .sort-panel .sort-option + .sort-option { margin-top: 8px; }
+    .sort-panel .sort-option + .sort-option { margin-top: 4px; }
     .sort-option {
       display: block;
       width: 100%;
@@ -323,7 +276,7 @@
       position: fixed;
       left: 0; right: 0; bottom: 0;
       max-height: 40vh;
-      background: var(--fill-gray6);
+      background: var(--fill-white);
       border-radius: 16px 16px 0 0;
       z-index: 2201;
       display: flex;
@@ -331,12 +284,12 @@
       overflow: hidden;
     }
     .filter-sheet-header {
-      display: flex; align-items: center; justify-content: center;
+      display: flex; align-items: center;
       position: relative;
       flex-shrink: 0;
       padding: 20px 20px 16px;
     }
-    .filter-sheet-title { font-size: 16px; font-weight: 500; color: var(--fill-black); }
+    .filter-sheet-title { font-size: 16px; font-weight: 700; color: var(--fill-black); }
     .filter-sheet-close {
       position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
       background: none; border: none; cursor: pointer; color: var(--fill-black);
@@ -346,13 +299,7 @@
       overflow-y: auto;
       padding: 8px 20px 24px;
     }
-    .filter-sheet-options {
-      display: flex; flex-wrap: wrap; gap: 12px;
-      justify-content: flex-start;
-      max-width: 100%;
-      margin: 0 auto;
-    }
-    #sortSheetOptions { display: flex; flex-direction: column; gap: 8px; }
+    #sortSheetOptions, #eventsSortSheetOptions { display: flex; flex-direction: column; gap: 8px; }
 
     /* Badge */
     .type-badge {
@@ -468,6 +415,8 @@
     }
     /* 同場地合併卡：作品膠囊橫向捲動（預留左右 16px 避開 iOS 邊緣返回手勢） */
     .card-type-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    /* 離使用者多遠，樣式同手機地圖卡片的 .mm-chip */
+    .distance-chip { flex: none; padding: 4px 8px; border-radius: 8px; background: var(--fill-white); font-size: 12px; line-height: 1.4; color: var(--fill-gray-64); white-space: nowrap; }
     .card-works, .modal-works {
       display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
       scrollbar-width: none; -webkit-overflow-scrolling: touch;
@@ -497,8 +446,6 @@
     .modal-works-nav-btn.next { right: 4px; }
     .modal-works-nav-btn:disabled { opacity: .3; cursor: default; pointer-events: none; }
     @media (pointer: fine) { .modal-works-wrap.has-overflow .modal-works-nav-btn { display: flex; } }
-    .modal-divider { border-top: 1px solid rgba(0,0,0,0.12); margin: 16px 0; }
-    .modal-works-label { font-size: 14px; font-weight: 700; color: var(--fill-black); margin-bottom: 12px; }
     /* 作品 tag（單台卡、合併卡共用）：白底＋藍框＋深藍字，放在城市／場地 tag 之後 */
     .tag-work {
       flex: none; white-space: nowrap; background: var(--fill-white);
@@ -538,18 +485,6 @@
       transition: opacity 0.2s;
       margin-left: auto;
     }
-    .btn-expand.open { opacity: 0.85; }
-    .chevron { display: inline-block; font-style: normal; }
-
-    .card-detail { overflow: hidden; transition: max-height 0.35s ease; border-top: 1px solid transparent; }
-    .card-detail.open { border-top-color: var(--gray-16); }
-    .card-detail-inner { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-    .detail-row { display: flex; gap: 8px; font-size: 13px; align-items: flex-start; }
-    .detail-icon { flex-shrink: 0; font-size: 14px; margin-top: 1px; }
-    .detail-text { color: var(--gray-64); line-height: 1.5; }
-
-    .single-img-wrap { margin-top: 4px; border-radius: 8px; overflow: hidden; }
-    .single-img-wrap img { width: 100%; height: auto; object-fit: unset; cursor: zoom-in; display: block; }
 
     /* ===== Last Updated ===== */
     .last-updated-list-row { display: none; }
@@ -572,14 +507,6 @@
       line-height: 1.6;
       padding-top: 4px;
       text-align: center;
-    }
-    .sidebar-header {
-      padding: 20px;
-      border-bottom: 1px solid var(--gray-16);
-    }
-    .sidebar-header h2 {
-      font-size: 13px; color: var(--gray-64);
-      text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px;
     }
     .map-scroll-wrapper { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
     .location-list { padding: 8px 20px 20px 24px; position: relative; }
@@ -822,7 +749,6 @@
     .grid-modal-content::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.4); }
     .modal-header { display: flex; align-items: center; padding-right: 4px; margin-bottom: 12px; }
     .modal-info-section { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .modal-type-badge { margin: 16px 0 12px; }
 
     /* ===== Changelog（獨立元件，不共用 grid-modal / filter-sheet）===== */
     .changelog-link { font-size: 14px; color: var(--fill-black); text-decoration: underline; white-space: nowrap; transition: color 0.15s; cursor: pointer; }
@@ -850,6 +776,9 @@
     .changelog-header-text { display: flex; flex-direction: column; gap: 2px; }
     .changelog-title { font-size: 16px; font-weight: 700; color: var(--fill-black); }
     .changelog-author { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--fill-gray-64); }
+    /* 最後更新：桌機側欄已經有了，只有手機、平板在這裡顯示 */
+    .changelog-updated { font-size: 12px; color: var(--fill-gray-64); }
+    @media (min-width: 992px) { .changelog-updated { display: none; } }
     .changelog-close { background: none; border: none; cursor: pointer; color: var(--fill-black); line-height: 0; padding: 0; flex-shrink: 0; }
     .changelog-close:hover { color: var(--fill-blue); }
     .changelog-body { overflow-y: auto; padding: 0 20px 20px; flex: 1; }
@@ -921,19 +850,14 @@
         transform: translateY(-100%);
       }
       body:not(.map-view) #gridView {
-        /* fallback 用手機版實測高度（≈211px），避免 JS 延後量測前 grid 先以 0 渲染、量完才被推下去（CLS） */
-        padding-top: calc(8px + var(--top-bar-height, 211px));
+        /* fallback 用手機版實測高度（153px），避免 JS 延後量測前 grid 先以 0 渲染、量完才被推下去（CLS） */
+        padding-top: var(--top-bar-height, 153px); /* 頂列自己有 12px 底部留白，同活動頁列表 */
       }
       .view-btn .label { display: none; }
       .view-btn { padding: 8px 16px; }
       header { padding: 12px 16px 0px 16px; justify-content: flex-start; gap: 16px; }
       .header-info { display: none; }
-      /* 機台列表：最後更新放在 logo 和地圖按鈕中間，靠右分兩行（標題／日期時間）；地圖模式的頂列沒有位置，不顯示。
-         活動頁（#eventsTopBar）維持在列表上方那一行 */
-      body:not(.map-view) #topBar .header-info { display: block; font-size: 12px; line-height: 1.4; text-align: right; color: var(--fill-gray-64); }
-      #topBar .header-info .lu-label { display: block; }
-      #topBar .header-info .lu-colon { display: none; }
-      #topBar .header-info .lu-time { margin-left: 0.6em; }
+      /* 最後更新：頂列沒有位置，放在列表上方（.last-updated-list-row）和「關於 KADO」（changelog.js） */
       .header-right .report-link,
       .header-right .changelog-link,
       .header-right .header-divider { display: none; }
@@ -944,23 +868,12 @@
       .toolbar { padding: 12px 16px 16px 16px; }
       .search-box { width: 100%; flex-shrink: 1; }
       .search-box-desktop { display: none; }
-      .search-box-mobile { display: flex; width: 100%; flex-shrink: 1; padding-top: 12px; padding-bottom: 12px; }
+      .search-box-mobile { display: flex; width: 100%; flex-shrink: 1; }
       .search-box-mobile input { font-size: 16px; }
       .filter-bar { padding: 0px 16px 16px 16px; gap: 0; }
-      .filter-scroll { overflow-x: auto; gap: 12px; flex: 1; min-width: 0; }
-      .filter-scroll { scrollbar-width: none; }
-      .filter-scroll::-webkit-scrollbar { display: none; }
       .sort-group { flex-shrink: 0; margin-left: 16px; margin-right: 0px; }
-      /* 手機版排序鈕：文字隱藏，只留 icon，變成跟其他 icon 按鈕一致的 44x36 白底圓角按鈕 */
-      .sort-btn {
-        width: 44px;
-        height: 36px;
-        padding: 8px 12px;
-        gap: 0;
-      }
-      .sort-btn .sort-label { display: none; }
-      .sort-btn .pill-chevron { display: none; }
-      .sort-btn .sort-icon-mobile { display: inline-flex; }
+      .sort-btn { height: 36px; }
+      .sort-panel { left: auto; right: 0; }
       .last-updated-list-row {
         display: flex; align-items: center; justify-content: center;
         gap: 8px; padding-bottom: 16px;
@@ -1021,7 +934,6 @@
         background: var(--fill-gray-16);
         border-radius: 2px;
       }
-      .sidebar-header { padding: 10px 16px 6px; }
       .location-list { padding: 0px 16px 24px 16px; }
       .leaflet-popup-content { max-height: 40vh !important; overflow-y: auto !important; overflow-x: hidden !important; }
     }
@@ -1115,7 +1027,7 @@
    ≤991px（手機＋平板直向）：貼底整條分頁列。≥992px（桌機＋平板橫向）：左側 112px 圖示欄，
    欄內除了兩個分頁，也放 logo、回報表單、關於 KADO、最後更新（沿用 header 內既有元素，用 fixed 定位搬進欄內，
    這樣 JS 綁定的 #lastUpdated／#changelogLinkDesktop／.report-link 都不用動）。 */
-:root { --bottom-nav-h: 0px; --side-nav-w: 0px; }
+:root { --bottom-nav-h: 0px; --side-nav-w: 0px; --bar-h: 48px; } /* --bar-h：頂列第一排（搜尋框和同一排的按鈕）的高度，全站、所有裝置共用 */
 
 .app-nav {
   position: fixed;
@@ -1277,13 +1189,13 @@
   }
   #topBar .visitor-banner { background: linear-gradient(var(--fill-blue-8), var(--fill-blue-8)), var(--fill-white); } /* 半透明藍底下墊白色 */
   #topBar .filter-bar { background: none; }
-  #topBar ~ .content { margin-top: calc(-1 * var(--top-bar-height, 179px)); }
-  #gridView { padding-top: calc(4px + var(--top-bar-height, 179px)); scroll-padding-top: calc(8px + var(--top-bar-height, 179px)); }
+  #topBar ~ .content { margin-top: calc(-1 * var(--top-bar-height, 164px)); }
+  #gridView { padding-top: calc(4px + var(--top-bar-height, 164px)); scroll-padding-top: calc(8px + var(--top-bar-height, 166px)); }
   #mapView { isolation: isolate; }
-  #mapView .map-scroll-wrapper { padding-top: var(--top-bar-height, 179px); scroll-padding-top: calc(8px + var(--top-bar-height, 179px)); }
-  #mapView #detailCloseBtn { top: calc(8px + var(--top-bar-height, 179px)); }
-  #mapView .leaflet-top { top: var(--top-bar-height, 179px); }
-  #mapView .map-loading { padding-top: var(--top-bar-height, 179px); }
+  #mapView .map-scroll-wrapper { padding-top: var(--top-bar-height, 164px); scroll-padding-top: calc(8px + var(--top-bar-height, 166px)); }
+  #mapView #detailCloseBtn { top: calc(8px + var(--top-bar-height, 164px)); }
+  #mapView .leaflet-top { top: var(--top-bar-height, 164px); }
+  #mapView .map-loading { padding-top: var(--top-bar-height, 164px); }
 }
 
 /* =============================================
@@ -1294,46 +1206,40 @@
 .mm-locate-ctrl { display: none; }
 
 @media (max-width: 991px) {
-  /* ---- 精簡頂列：logo 小圖示｜搜尋框｜列表按鈕 ／ 篩選 pill｜筆數（地圖模式才這樣排，列表模式不變） ---- */
-  body.map-view .top-bar {
+  /* ---- 頂列（列表、地圖同一種排法，活動頁也一樣，見 events.css）：logo 小圖示｜搜尋框｜篩選｜切換鈕 ／ 筆數｜活動連結｜排序 ---- */
+  #topBar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 44px; /* 第 3 欄固定跟按鈕一樣寬，不讓下一列的筆數把它撐寬 */
-    column-gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr) max-content var(--bar-h);
+    column-gap: 8px;
+    row-gap: 12px;
     align-items: center;
-    padding: 8px 16px 0;
+    padding: 0 16px 12px;
+  }
+  #topBar > * { grid-column: 1 / -1; }
+  #topBar > header,
+  #topBar > .toolbar,
+  #topBar .header-right { display: contents; }
+  #topBar .visitor-banner { grid-row: 1; margin: 0 -16px; } /* 滿版，抵銷頂列左右的留白 */
+  #topBar .logo { grid-column: 1; grid-row: 2; flex: none; }
+  /* 橫式 logo 只露出左邊的 pin（memoji），省下寬度給搜尋框 */
+  #topBar .logo-icon { width: 34px; height: 36px; object-fit: cover; object-position: left center; }
+  #topBar .search-box-mobile { grid-column: 2; grid-row: 2; min-width: 0; }
+  #filterBtnIcon { grid-column: 3; grid-row: 2; }
+  /* 切換鈕只留「另一個檢視」那一顆圓鈕 */
+  #topBar .view-toggle { grid-column: 4; grid-row: 2; border: none; background: none; padding: 0; margin: 0; overflow: visible; }
+  body.map-view #btnMap, body:not(.map-view) #btnGrid { display: none; }
+  body.map-view #btnGrid, body:not(.map-view) #btnMap {
+    width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%;
+    background: var(--fill-gray6); color: var(--fill-black);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #topBar .filter-bar { grid-row: 3; padding: 0; min-width: 0; }
+  body.map-view #topBar {
     border-radius: 0 0 16px 16px; /* 左下、右下圓角 */
     position: relative;
     z-index: 1100; /* 篩選面板等浮層要蓋過地圖上的輪播 */
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
   }
-  body.map-view .top-bar > * { grid-column: 1 / -1; }
-  /* 「已經有 N 人來找過抽卡機」橫幅留在最上面，其他列往下一列 */
-  body.map-view .top-bar .visitor-banner { grid-row: 1; margin: -8px -16px 12px; } /* 高度、內距照原本（跟列表模式同一條），下方留 16px 跟原本的間距一致 */
-  body.map-view .top-bar > header,
-  body.map-view .top-bar > .toolbar,
-  body.map-view .top-bar .header-right { display: contents; }
-  body.map-view .top-bar .logo { grid-column: 1; grid-row: 2; flex: none; }
-  /* 橫式 logo 只露出左邊的 pin（memoji），省下寬度給搜尋框 */
-  body.map-view .top-bar .logo-icon { width: 34px; height: 36px; object-fit: cover; object-position: left center; }
-  body.map-view .top-bar .search-box-mobile { grid-column: 2; grid-row: 2; height: 44px; padding: 0 16px; box-sizing: border-box; }
-  body.map-view .top-bar .view-toggle { grid-column: 3; grid-row: 2; justify-self: end; border: none; background: none; padding: 0; margin: 0; } /* 第 3 欄會被下一列的「533 筆」撐寬，按鈕要靠右對齊，右邊才是 16px */
-  body.map-view .top-bar #btnMap { display: none; }
-  body.map-view .top-bar #btnGrid {
-    width: 44px; height: 44px; padding: 0; border-radius: 50%;
-    background: var(--fill-gray6); color: var(--fill-black);
-    display: flex; align-items: center; justify-content: center;
-  }
-  /* 列表模式的切換鈕跟地圖模式同款：只留「另一個檢視」那一顆白色圓鈕（這裡是地圖） */
-  body:not(.map-view) .top-bar .view-toggle { border: none; background: none; padding: 0; overflow: visible; }
-  body:not(.map-view) .top-bar #btnGrid { display: none; }
-  body:not(.map-view) .top-bar #btnMap {
-    width: 44px; height: 44px; padding: 0; border-radius: 50%;
-    background: var(--fill-gray6); color: var(--fill-black);
-    display: flex; align-items: center; justify-content: center;
-  }
-  body.map-view .top-bar .filter-bar { grid-column: 1 / 3; grid-row: 3; padding: 12px 0 12px 0; min-width: 0; }
-  body.map-view .top-bar .count-badge { grid-column: 3; grid-row: 3; justify-self: end; margin: 0; padding-left: 4px; } /* 比 44px 寬的部分往左溢出到欄間距裡 */
-  body.map-view .top-bar .count-badge strong { font-size: 16px; }
   /* 輪播固定照距離排，地圖模式不需要排序鈕（列表模式照舊有） */
   body.map-view .filter-bar .sort-group { display: none; }
 
@@ -1428,10 +1334,6 @@
   }
   .mm-card-empty { cursor: default; justify-content: center; }
   .mm-card-empty { flex: 0 0 100%; }
-  .mm-link-btn {
-    padding: 0; border: none; background: none; cursor: pointer;
-    font: 500 14px 'Noto Sans TC', sans-serif; color: var(--fill-blue); text-decoration: underline;
-  }
 
   /* ---- 同地點多台：地點標頭 ---- */
   .mm-venue {
@@ -1482,14 +1384,12 @@
     display: flex; align-items: center; justify-content: center; cursor: pointer;
   }
   .mm-icon-btn:disabled { opacity: 0.3; cursor: default; }
-  .mm-btn-primary, .mm-btn-secondary {
+  .mm-btn-primary {
     flex: 1; height: 48px; box-sizing: border-box; border-radius: 9999px;
     display: flex; align-items: center; justify-content: center; gap: 6px;
     font: 500 15px 'Noto Sans TC', sans-serif; text-decoration: none; cursor: pointer;
   }
   .mm-btn-primary { background: var(--fill-blue); color: var(--fill-white) !important; border: none; }
-  .mm-btn-secondary { background: var(--fill-white); color: var(--fill-blue); border: 1.5px solid var(--fill-blue); }
-  .mm-btn-secondary svg { width: 18px; height: 18px; }
   .mm-btn-sm { flex: none; height: 40px; padding: 0 14px; font-size: 14px; }
 
   /* ---- 摘要 sheet ---- */
@@ -1529,7 +1429,6 @@
   .mm-sheet-close { position: absolute; top: 32px; right: 16px; z-index: 3; } /* 手把 28px 高，剛好跟標籤列置中對齊 */
   .mm-sheet-title { margin-top: 12px; }
   .mm-sheet-title .popup-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
-  .mm-sheet-meta { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--fill-gray-64); }
   .mm-sheet-info { margin-top: 12px; align-items: flex-start; }
   .mm-sheet-info .popup-character-link { font-size: 14px; }
   /* 第一次看到摘要時的左右滑提示：浮在上面不佔版面 */
@@ -1615,7 +1514,6 @@
 }
 
 /* ---- 陰影著色：純黑改成帶底圖色調的藍灰（只換顏色，大小位置不動） ---- */
-.filter-panel,
 .sort-panel { box-shadow: 0 8px 24px rgba(30, 50, 90, 0.14); }
 .leaflet-popup-content-wrapper,
 .grid-modal-box,
@@ -1743,3 +1641,240 @@ button.popup-close-btn { top: 0; right: 0; }
 .carousel-controls .carousel-btn:hover { opacity: 1; }
 @media (hover: hover) { .ev-gallery-btn:hover, .carousel-controls .carousel-btn:hover { color: var(--fill-blue); } }
 .ev-gallery-count, .carousel-controls .carousel-counter { top: 8px; right: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 1.4; }
+
+/* =============================================
+   搜尋建議＋篩選面板（js/ui/search-panel.js）
+   桌機是搜尋框下方的浮層；手機、平板的建議換掉列表那一塊，篩選是底部的 sheet。選項鈕沿用 .filter-option，外框鈕沿用 .filter-pill
+   ============================================= */
+/* ---- 「篩選」按鈕：沒選是白底灰框，選了變藍色，寫出選了什麼＋一鍵清除 ---- */
+.filter-btn {
+  display: inline-flex; align-items: center; min-width: 0; max-width: 360px; height: var(--bar-h);
+  border-radius: 9999px; background: var(--fill-white); color: var(--fill-black);
+  box-shadow: inset 0 0 0 1px var(--fill-gray-16); font-size: 14px;
+}
+.filter-btn:empty { visibility: hidden; }
+.filter-btn button { height: 100%; border: 0; background: none; color: inherit; font: inherit; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; }
+.filter-btn-main { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; border-radius: 9999px; }
+.filter-btn-main svg { flex: none; }
+.filter-btn-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-btn.active { background: var(--fill-blue); color: var(--fill-white); box-shadow: none; font-weight: 500; }
+.filter-btn.active .filter-btn-main { padding-right: 0; }
+.filter-btn-clear { flex: none; padding: 0 12px 0 6px; display: flex; align-items: center; }
+
+/* ---- 列表上方：筆數｜另一頁也有結果時的按鈕｜排序 ---- */
+#filterBar { min-height: 56px; }
+#filterBar .count-badge { margin: 0; }
+#filterBar .sort-group { margin-left: auto; }
+.result-line { display: flex; align-items: center; gap: 16px; min-width: 0; min-height: 36px; } /* 高度固定留給活動按鈕，出現時列表才不會被往下推 */
+#otherPageLink { flex: none; gap: 6px; height: 36px; padding: 0 12px; text-decoration: none; } /* 到活動頁看同樣條件的結果，外框同篩選、排序 */
+#otherPageLink[hidden] { display: none; }
+.other-page-link {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
+  font: 400 14px 'Noto Sans TC', sans-serif; color: var(--fill-blue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.other-page-link[hidden] { display: none; }
+.other-page-link svg { flex: none; }
+.search-box-mobile input { text-overflow: ellipsis; }
+.sp-back { display: none; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+
+/* ---- 面板外殼 ---- */
+.search-panel[hidden], .search-backdrop[hidden], .search-panel [hidden] { display: none; }
+.search-panel { position: fixed; z-index: 620; display: flex; flex-direction: column; background: var(--fill-white); }
+.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.sp-title { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.sp-icon-btn {
+  flex: none; width: 36px; height: 36px; margin-left: -8px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: none; color: var(--fill-black); cursor: pointer;
+}
+.sp-text-btn { flex: none; padding: 0; border: 0; background: none; color: var(--fill-gray-64); font: 400 14px 'Noto Sans TC', sans-serif; cursor: pointer; }
+.sp-title .sp-text-btn { font-size: 12px; }
+.sp-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 44px; padding: 8px 12px; border: 0; border-radius: 9999px;
+  background: var(--fill-blue); color: var(--fill-white);
+  font: 500 14px 'Noto Sans TC', sans-serif; text-decoration: none; cursor: pointer;
+}
+
+/* ---- 搜尋：最近搜過、打字時的建議 ---- */
+.sp-recent-item {
+  width: 100%; height: 36px; padding: 0; display: flex; align-items: center; gap: 12px;
+  border: 0; background: none; color: var(--fill-black);
+  font: 400 14px 'Noto Sans TC', sans-serif; text-align: left; cursor: pointer;
+}
+.sp-recent-item svg { flex: none; color: var(--fill-gray-64); }
+.sp-recent-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-next { flex: none; transform: scaleX(-1); }
+.sp-group-title { padding: 16px 0 4px; font-size: 12px; color: var(--fill-gray-64); }
+.sp-row {
+  width: 100%; min-height: 56px; padding: 8px 0; display: flex; align-items: center; gap: 12px;
+  border: 0; background: none; color: var(--fill-black);
+  font-family: 'Noto Sans TC', sans-serif; text-align: left; text-decoration: none; cursor: pointer;
+}
+.sp-row-icon { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--fill-blue-8); color: var(--fill-blue); }
+.sp-row-icon svg { width: 20px; height: 20px; }
+.sp-row-text { flex: 1; min-width: 0; }
+.sp-row-label, .sp-row-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-row-label { font-size: 14px; line-height: 1.4; }
+.sp-row-sub { font-size: 12px; line-height: 1.4; color: var(--fill-gray-64); }
+.sp-row-alias { margin-left: 8px; font-size: 12px; color: var(--fill-gray-64); }
+.sp-row .sp-next { color: var(--fill-gray-64); }
+/* 最底下一行：看 N 筆，或「清掉○○篩選，看 N 筆」 */
+.sp-bottom {
+  display: block; width: calc(100% + 40px); height: 48px; margin: 20px -20px 0; padding: 0 20px;
+  border: 0; border-top: 1px solid var(--fill-gray5); background: none; color: var(--fill-blue);
+  font: 500 14px 'Noto Sans TC', sans-serif; cursor: pointer;
+}
+.sp-none { padding: 20px 0 24px; text-align: center; font-size: 15px; }
+/* 建議選單開著時已經寫了找不到，後面的列表留白就好；選單關掉才顯示 */
+body.sp-searching .search-empty { visibility: hidden; }
+.sp-other { margin: -16px 0 32px; text-align: center; }
+
+/* ---- 篩選 ---- */
+.sp-note { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 12px 12px; border-radius: 12px; background: var(--fill-gray6); font-size: 14px; line-height: 20px; }
+.sp-results .sp-note { margin: 16px 0 0; }
+.sp-side section + section { margin-top: 20px; }
+/* 類型／機台／縣市／作品的選項共用：所有裝置都是上下 6、左右 12、字和筆數間距 6（一行字時高 32px） */
+.search-panel :is(.filter-option, .sp-work) {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px;
+  border: 0; border-radius: 9999px; font: 400 14px/20px 'Noto Sans TC', sans-serif; cursor: pointer;
+}
+.search-panel :is(.filter-option, .sp-work).selected { background: var(--fill-blue); color: var(--fill-white); font-weight: 500; }
+.search-panel .filter-option:disabled { background: var(--fill-gray6); color: var(--fill-gray-64); opacity: 0.6; cursor: default; }
+.opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt-n { flex: none; font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 400; opacity: 0.8; }
+.sp-find { width: auto; height: 44px; padding: 0 16px; background: var(--fill-gray6); box-shadow: none; } /* 灰底、沒有框，跟上面的主搜尋框分得出主次 */
+.sp-no-work { padding: 16px 8px; font-size: 14px; color: var(--fill-gray-64); }
+.sp-works-grid { display: grid; row-gap: 12px; } /* 上下連著選時，藍底才不會黏在一起 */
+.sp-work { min-width: 0; background: none; color: var(--fill-black); text-align: left; } /* 清單用：沒選時沒有底色，寬度填滿一格 */
+.sp-work .opt-label { flex: 1; min-width: 0; }
+
+/* 底部橫跨整張面板：全部清除（機台、縣市、作品一起清）｜看 N 筆 */
+.sp-foot { flex: none; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--fill-gray5); }
+.sp-foot .filter-pill { flex: none; height: 44px; padding: 8px 12px; } /* 高度、留白、字級同 .sp-primary，所有裝置一樣 */
+.search-panel:not([data-view="filter"]) .sp-foot { display: none; }
+
+/* ---- 找不到結果 ---- */
+.search-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.search-empty > :first-child { margin-bottom: 8px; }
+.mm-card-empty .search-empty { width: 100%; padding: 4px 0; } /* 手機地圖：放在底部卡片裡 */
+/* 按鈕大小同 404 頁的「看機台」（css/event-page.css 的 .nf-links） */
+.search-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 100%; }
+:is(.search-empty, .sp-other) a.filter-pill { gap: 6px; text-decoration: none; } /* 到另一頁的連結，箭頭同 .sp-primary */
+:is(.search-empty, .sp-other) a.filter-pill svg { flex: none; width: 16px; height: 16px; }
+:is(.search-empty, .sp-other) .filter-pill { height: 44px; padding: 0 24px; font-size: 14px; font-weight: 500; }
+
+@media (hover: hover) {
+  .sp-bottom:hover { background: var(--fill-blue-8); }
+  .other-page-link:hover { text-decoration: none; }
+  .filter-btn:not(.active):hover, .sp-icon-btn:hover, .sp-text-btn:hover, .sp-recent-item:hover, .sp-row:hover { color: var(--fill-blue); }
+  .sp-work:not(.selected):hover, .search-panel .filter-option:not(.selected):not(:disabled):hover { background: var(--fill-blue-16); color: var(--fill-blue); }
+}
+
+/* 平板、桌機的篩選：左邊類型＋縣市，右邊作品，各自捲動（手機是單欄，見下面 639px） */
+@media (min-width: 640px) {
+  .search-panel[data-view="filter"] .sp-body { display: flex; flex-direction: column; overflow: hidden; padding: 0 20px; } /* 上方 20px 放在左右兩欄裡，中間的線才會到頂 */
+  .sp-body > .sp-note { flex: none; align-self: flex-start; margin: 20px 0 16px; }
+  .sp-note + .sp-filter > * { padding-top: 0 !important; }
+  .sp-filter { flex: 1 1 auto; min-height: 0; display: flex; }
+  /* 寬度跟著內容：最靠右的選項再往右 20px 就是分隔線。兩個一排用 grid 排，寬度才會剛好貼著內容 */
+  .sp-side { flex: none; width: max-content; padding: 20px 20px 20px 0; overflow-y: auto; border-right: 1px solid var(--fill-gray5); }
+  .sp-opts { display: grid; grid-template-columns: repeat(2, max-content); justify-items: start; gap: 12px; }
+  .sp-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px 0 0 20px; }
+  .sp-work-head { flex: none; min-height: 36px; display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .sp-work-head .sp-title { flex: none; margin: 0; }
+  .sp-works { flex: 1 1 auto; min-height: 0; padding-bottom: 20px; overflow-y: auto; } /* 底部留白放在捲動區裡，捲到底才看得到 */
+}
+
+@media (min-width: 992px) {
+  /* 第一排都是操作：搜尋框｜篩選｜排序｜（空白）｜列表地圖切換，前三個同高。第二排是筆數，當作列表的標題 */
+  /* 最後一欄（列表／地圖）要用 max-content：它有 overflow: hidden，用 auto 的話空間不夠時會被壓扁，應該先縮搜尋框 */
+  #topBar { grid-template-columns: minmax(200px, 380px) max-content max-content minmax(0, 1fr) max-content; column-gap: 8px; }
+  #topBar .search-box-desktop { width: auto; }
+  #topBar .header-right .view-toggle { grid-column: 5; height: var(--bar-h); }
+  #filterBtn { grid-column: 2; grid-row: 2; justify-self: start; max-width: 300px; margin: 20px 0 16px; } /* 視窗窄時先縮搜尋框 */
+  #filterBtnIcon { display: none; }
+  #filterBar { display: contents; } /* 裡面的排序放到第一排、筆數自己一排 */
+  #filterBar .sort-group { grid-column: 3; grid-row: 2; margin: 20px 0 16px; }
+  #filterBar .sort-btn { height: var(--bar-h); }
+  #filterBar .result-line { grid-column: 1 / -1; grid-row: 3; min-height: 48px; padding: 0 20px 12px; }
+  #filterBar .count-badge { font-size: 16px; }
+  #filterBar .count-badge strong { font-size: 18px; }
+  .search-backdrop {
+    position: fixed; inset: var(--top-bar-height, 164px) 0 0 var(--side-nav-w);
+    z-index: 599; background: rgba(255, 255, 255, 0.72);
+  }
+  .search-panel { border-radius: 16px; box-shadow: 0 8px 24px rgba(30, 50, 90, 0.14); overflow: hidden; }
+  .sp-head { display: none; }
+  .sp-foot { padding: 12px 20px; }
+  .sp-foot .sp-primary { margin-left: auto; }
+  .sp-recent { padding: 20px; }
+  .sp-results { padding: 4px 20px 0; }
+  .sp-find { flex: 0 1 240px; min-width: 120px; height: 36px; padding: 0 12px; }
+  .sp-find input { font-size: 14px; }
+  .sp-works-grid { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-auto-rows: 32px; column-gap: 12px; }
+  .search-panel.narrow .sp-find { display: none; } /* 只剩幾部作品，不用再找 */
+  .search-panel.narrow .sp-work-head { min-height: 0; }
+}
+
+@media (max-width: 991px) {
+  #filterBtn { display: none; }
+  .filter-btn { height: 36px; max-width: calc(100% - 60px); }
+  /* 篩選：手機只有圖示，平板有文字；其他位置見上面的「頂列」 */
+  #filterBtnIcon { flex: none; width: var(--bar-h); height: var(--bar-h); max-width: none; }
+  #filterBar { min-height: 36px; }
+  .result-line { flex: 1; gap: 12px; }
+  .search-backdrop { display: none; }
+  .search-panel { left: 0; right: 0; z-index: 2200; } /* 位置和高度由 search-panel.js 的 place() 算 */
+  /* 篩選：底部 sheet，圓角、黑底、標題同排序的 .filter-sheet */
+  .search-panel[data-view="filter"] { border-radius: 16px 16px 0 0; overflow: hidden; }
+  .search-backdrop[data-view="filter"]:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 2200; background: rgba(0, 0, 0, 0.32); }
+  .sp-head { flex: none; display: flex; align-items: center; padding: 12px 20px 8px; }
+  .sp-head-title { flex: 1; font-size: 16px; font-weight: 700; }
+  .sp-head .sp-icon-btn { width: 44px; height: 44px; margin: 0 -12px 0 0; }
+  .sp-head .sp-icon-btn svg { width: 20px; height: 20px; }
+  .search-panel:not([data-view="filter"]) .sp-head { display: none; }
+  /* 搜尋時頂列留著，放大鏡換成返回鈕（圖示一樣佔 20px，文字不會移動；點擊範圍 44px） */
+  body.sp-searching .search-box-mobile > svg { display: none; }
+  body.sp-searching .sp-back { display: flex; }
+  .sp-recent, .sp-results { padding: 0 16px 24px; }
+  .sp-recent { padding-top: 12px; }
+  /* 「看 N 筆」固定在面板最下面（鍵盤打開時就在鍵盤上方），建議太多時從它後面捲過去 */
+  .sp-body:has(> .sp-results) { display: flex; flex-direction: column; }
+  .sp-results { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .sp-results:has(.sp-bottom) { padding-bottom: 0; }
+  .sp-results > section:last-of-type { margin-bottom: 12px; }
+  .sp-results .sp-note { margin: 8px 0 4px; }
+  .sp-bottom {
+    flex: none; position: sticky; bottom: 0; z-index: 1; width: calc(100% + 32px); margin: auto -16px 0; background: var(--fill-white);
+    height: calc(48px + var(--sp-safe-bottom)); padding-bottom: var(--sp-safe-bottom);
+  }
+  .search-panel { --sp-safe-bottom: env(safe-area-inset-bottom, 0px); }
+  .search-panel.keyboard-open { --sp-safe-bottom: 0px; } /* 鍵盤已經蓋住手機底部的橫條，不用再留白 */
+  .sp-recent-item { height: 44px; font-size: 16px; }
+  .sp-works-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; column-gap: 12px; }
+  .sp-work .opt-label { white-space: normal; overflow-wrap: anywhere; }
+  .sp-foot { padding: 12px 20px calc(12px + var(--sp-safe-bottom)); }
+  .sp-foot .sp-primary { flex: 1; }
+}
+/* 手機：「篩選」只有圖示，有選條件時變藍；640px 以上（平板）夠寬，顯示文字和 ✕ */
+@media (max-width: 639px) {
+  .sort-btn { width: 44px; justify-content: center; padding: 0; } /* 排序也只有圖示 */
+  .sort-label { display: none; }
+  .filter-sheet .sort-option { height: 44px; font-size: 16px; }
+  /* 篩選 sheet：單欄，整張一起捲 */
+  .sp-body > .sp-note { margin: 0 20px 16px; }
+  .sp-side { padding: 4px 20px 0; }
+  /* 往上捲時「在作品裡找」停在標題列下面：「作品」那段（上方留白 20px＋標題 32px）捲走，留 4px 給輸入框的外框 */
+  .sp-work-head { position: sticky; top: -48px; z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; padding: 20px 20px 16px; background: var(--fill-white); }
+  .search-panel.finding .sp-works { min-height: 100dvh; } /* 找到的作品很少時也維持停住，不會整頁跳回上面 */
+  .sp-find { order: 1; flex: 0 0 100%; align-items: center; }
+  .sp-works { padding: 0 20px 16px; }
+  :is(#filterBtnIcon, #eventsFilterBtnIcon, #innerFilterBtnMobile) .filter-btn-main { width: 100%; padding: 0; justify-content: center; }
+  :is(#filterBtnIcon, #eventsFilterBtnIcon, #innerFilterBtnMobile) :is(.filter-btn-main span, .filter-btn-clear) { display: none; }
+}
+@media (min-width: 640px) and (max-width: 991px) {
+  #filterBtnIcon { width: auto; max-width: 280px; }
+  .search-panel[data-view="filter"] .sp-body { border-top: 1px solid var(--fill-gray5); }
+  .sp-find { flex: 1; }
+}

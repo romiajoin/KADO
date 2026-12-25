@@ -14,8 +14,9 @@
 // =============================================
 
 import { map, getCurrentMapData, highlightMarker, isMobileMapLayout } from './map.js';
-import { getDeviceType, haversineKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, getEndingBadge, driveUrlToImage, SHARE_BTN_ICON_SVG, CLOSE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, machineReportButtonsHtml, GMAPS_PIN_SVG, infoListHtml, formatPerDraw, mapsQuery, worksCountText } from '../shared/utils.js';
+import { getDeviceType, haversineKm, formatKm, MACHINE_TYPE_BADGE_ICON, machineTypeClass, getEndingBadge, driveUrlToImage, SHARE_BTN_ICON_SVG, CLOSE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, machineReportButtonsHtml, GMAPS_PIN_SVG, infoListHtml, formatPerDraw, mapsQuery, worksCountText } from '../shared/utils.js';
 import { machineTitleHtml } from '../core/event-match.js';
+import { emptyStateHtml } from '../pages/machines/search.js';
 
 const MAX_CARDS = 30;          // 全台視角時範圍內可能有幾百台：一次只放最近的 30 個地點，滑到快結束時再補下一批（看起來就是一直滑得下去）
 const LOAD_AHEAD = 6;          // 剩幾張就開始補下一批
@@ -320,8 +321,7 @@ function refreshCards({ keepActive = false, anchorLoc = null } = {}) {
 
 function distanceText(loc) {
   if (!myCoords) return '';
-  const km = haversineKm(myCoords.lat, myCoords.lng, loc.lat, loc.lng);
-  return km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+  return formatKm(haversineKm(myCoords.lat, myCoords.lng, loc.lat, loc.lng));
 }
 
 function typeBadgeHtml(loc) {
@@ -376,10 +376,8 @@ function renderCards() {
   if (!carousel) return;
   const data = getCurrentMapData();
   if (!cards.length) {
-    if (!data.length && carousel.querySelector('.sk-card')) return; // 資料還沒回來：保留 skeleton，不要先顯示「找不到」
-    carousel.innerHTML = data.length
-      ? `<div class="mm-card mm-card-empty"><span class="mm-card-name">這個範圍沒有機台</span><span class="mm-card-sub">拖動或縮小地圖看看，或</span><button type="button" class="mm-link-btn" data-mm-action="fit-all">顯示全部 ${data.length} 筆結果</button></div>`
-      : `<div class="mm-card mm-card-empty"><span class="mm-card-name">找不到符合的地點 இдஇ</span><span class="mm-card-sub">換個關鍵字或篩選條件試試</span></div>`;
+    if (!data.length && !document.documentElement.classList.contains('data-ready') && carousel.querySelector('.sk-card')) return; // 資料還沒回來：保留 skeleton，不要先顯示「找不到」
+    carousel.innerHTML = `<div class="mm-card mm-card-empty">${emptyStateHtml()}</div>`;
     return;
   }
   let html = cards.map(cardHtml).join('');
@@ -387,10 +385,6 @@ function renderCards() {
 }
 
 function onCarouselClick(e) {
-  if (e.target.closest('[data-mm-action="fit-all"]')) {
-    fitToLocs(getCurrentMapData());
-    return;
-  }
   const card = e.target.closest('.mm-card[data-idx]');
   if (!card) return;
   const idx = Number(card.dataset.idx);

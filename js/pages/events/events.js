@@ -3,13 +3,14 @@
 import { getDeviceType, MACHINE_TYPE_BADGE_ICON, machineTypeClass, BTN_EXPAND_ICON_SVG, SHARE_BTN_ICON_SVG, CAROUSEL_CHEVRON_ICON_SVG, createLightbox, withShareUtm, VISIT_ENTRY } from '../../shared/utils.js';
 import { aliasesOf } from '../../shared/work-aliases.js';
 import { getEndingBadge } from '../../shared/utils.js';
-import { TW_CITY_ORDER, matchesSearch } from '../../shared/utils.js';
-import { haversineKm } from '../../shared/utils.js';
+import { matchesSearch } from '../../shared/utils.js';
+import { haversineKm, formatKm } from '../../shared/utils.js';
 import { driveUrlToImage } from '../../shared/utils.js';
-import { EVENT_CATEGORIES, loadEvents, allEvents, eventsLoaded, eventsLoadFailed } from '../../core/events-data.js';
+import { EVENT_CATEGORIES, loadEvents, allEvents, eventsLoaded, eventsLoadFailed, groupEvents, groupHref, isGroupEnded, countEvents } from '../../core/events-data.js';
 import { loadMachines, allMachines } from '../../core/machines-data.js';
 import { findRelatedMachines, relatedMachineTypesForGroup } from '../../core/event-match.js';
-import { createFilterWidget } from '../../ui/filter-widget.js';
+import { onTyped } from '../../ui/search-panel.js';
+import { createEventsSearch } from './search.js';
 import { createSortWidget } from '../../ui/sort-widget.js';
 import { initEventsTopBarScroll, resetEventsTopBarScrollState } from './events-scroll.js';
 
@@ -67,24 +68,33 @@ function isWithin(date, ev) {
 
 let eventsSearchKeyword = '';
 
-function visibleEvents() {
-  const selectedCategories = eventsFilterState.category;
-  const selectedIps = eventsFilterState.ip;
-  const selectedCities = eventsFilterState.city;
-  const kw = eventsSearchKeyword.trim().toLowerCase();
+// 有沒有相關機台要比對整份機台資料，比較慢，算過就記住；機台資料載入後重算
+let machineMatchCache = { machines: null, map: new WeakMap() };
+function hasRelatedMachines(ev) {
+  if (machineMatchCache.machines !== allMachines) machineMatchCache = { machines: allMachines, map: new WeakMap() };
+  const { map } = machineMatchCache;
+  if (!map.has(ev)) map.set(ev, findRelatedMachines(ev, allMachines, [ev]).length > 0);
+  return map.get(ev);
+}
+
+// 一筆活動符不符合目前的條件。
+// skip：不套用這幾類（'category'／'ip'／'city'／'ongoing'／'machine'），算「拿掉這個條件會有幾個」時用
+function matchEvent(ev, { skip = [], keyword = eventsSearchKeyword } = {}) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  
-  return allEvents.filter((ev) => (selectedCategories.length === 0 || selectedCategories.includes(ev.category))
-      // 活動可能有多個 IP 聯名（見 events-data.js 的 characters），篩選用「有勾選的 IP 裡，
-      // 只要活動的 characters 陣列命中任一個」的 OR 邏輯，符合多選篩選的直覺
-      && (selectedIps.length === 0 || selectedIps.some((ip) => (ev.characters || []).includes(ip)))
-      && (selectedCities.length === 0 || selectedCities.includes(ev.city))
-      // 時間篩選：「今天有的活動」= start <= 今天 && end >= 今天
-      && (!eventsTimeFilter.ongoingOnly || (ev.start <= today && ev.end >= today))
-      // 機台篩選：檢查是否有相關機台
-      && (!eventsMachineFilter.onlyWithMachines || findRelatedMachines(ev, allMachines, [ev]).length > 0)
-      && matchesSearch(kw, [ev.title, ...(ev.characters || []), ...aliasesOf(ev.characters || []), ev.city, ev.venue]));
+  const pass = (key, test) => skip.includes(key) || eventsFilterState[key].length === 0 || eventsFilterState[key].some(test);
+  return pass('category', (v) => ev.category === v)
+    // 活動可能有多部作品聯名（見 events-data.js 的 characters），命中任一部就算
+    && pass('ip', (v) => (ev.characters || []).includes(v))
+    && pass('city', (v) => ev.city === v)
+    // 今日活動 = start <= 今天 && end >= 今天。月曆檢視是按日期看的，不套用（那顆按鈕在月曆也會隱藏，見 setView()）
+    && (skip.includes('ongoing') || !eventsTimeFilter.ongoingOnly || state.view === 'calendar' || (ev.start <= today && ev.end >= today))
+    && matchesSearch(keyword, [ev.title, ev.category, ...(ev.characters || []), ...aliasesOf(ev.characters || []), ev.city, ev.venue])
+    && (skip.includes('machine') || !eventsMachineFilter.onlyWithMachines || hasRelatedMachines(ev));
+}
+
+function visibleEvents() {
+  return allEvents.filter((ev) => matchEvent(ev));
 }
 
 let groupKeyMap = null;
@@ -138,36 +148,7 @@ function uniqueLocationLabels(group) {
   return { labels, sep: usedVenue ? '、' : '・' };
 }
 
-function buildGroups(events) {
-  const map = new Map();
-  events.forEach((ev) => {
-    const key = groupKey(ev);
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        title: ev.title,
-        category: ev.category,
-        period: ev.period,
-        start: ev.start,
-        end: ev.end,
-        image: ev.image,
-        locations: [],
-      });
-    }
-    const group = map.get(key);
-
-    if (ev.start < group.start) group.start = ev.start;
-    if (ev.end > group.end) group.end = ev.end;
-    group.locations.push(ev);
-  });
-  return Array.from(map.values());
-}
-
-// 這檔活動的獨立頁網址：代表 ID 取最早產生的永久ID，規則要跟 api/_lib/events.js 的 buildGroups() 一致
-function groupHref(group) {
-  const permId = group.locations.map((l) => l.permId).filter(Boolean).sort()[0];
-  return permId ? `/events/${encodeURIComponent(permId)}` : '/events';
-}
+const buildGroups = (events) => groupEvents(events, groupKey);
 
 // 月曆當日面板的卡片：標題是真正的連結（可另開分頁），但一般點擊維持開彈窗。總覽的卡片直接進活動頁，見 goToEventPage()。
 // 按著 Cmd／Ctrl／Shift 點卡片裡的連結時交還給瀏覽器處理；回傳 true 代表不要開彈窗。
@@ -502,12 +483,9 @@ function eventGroupCardHtml(group) {
 function syncEventsCount() {
   const badge = document.getElementById('eventsCountBadge');
   if (!badge) return;
-  // 只算進行中和即將開始的。篩選結果全部都結束了才改算已結束的，不然會寫「0 個」但下面有卡片
-  const groups = visibleGroups();
-  const active = groups.filter((g) => !isGroupEnded(g)).length;
-  const onlyEnded = !active && groups.length > 0;
-  badge.textContent = onlyEnded ? groups.length : active;
-  badge.nextSibling.textContent = onlyEnded ? ' 個已結束' : ' 個活動';
+  const { n, ended } = countEvents(visibleEvents());
+  badge.textContent = n;
+  badge.nextSibling.textContent = ended ? ' 個已結束' : ' 個活動';
 }
 
 // GA: events_filter_result／events_search_no_result（比照首頁 main.js 的 trackFilterResult()，debounce 800ms）
@@ -547,23 +525,8 @@ function trackEventsFilterResult() {
   }, 800);
 }
 
-// 快速篩選：今日活動 & 有抽卡／相卡機。跟分類/作品/縣市 pill 共用 .filter-pill
-// 視覺樣式，但這兩顆沒有下拉面板，純粹點擊 toggle active（再點一次變回未選取＝clear），
-// 用 button 自己的 classList 當狀態來源，不用額外的 checked 屬性。
-// 兩顆 pill 被 positionQuickFilterGroup() 搬進 #eventsFilterBar 後，filterWidget.render()
-// 會 innerHTML='' 把它們從 DOM 刪掉（getElementById 就再也找不到）。網址帶參數載入
-// （例如 ?view=calendar）時會多 render 一次，pill 因此永久消失，所以在這裡先留住元素參照，
-// 後面一律用 quickPill() 取，被清掉的元素（事件監聽器還在）才能再搬回去。
-const quickPillRefs = {};
-function quickPill(id) {
-  return quickPillRefs[id] || document.getElementById(id);
-}
-
+// 快速篩選：今日活動 & 有抽卡／相卡機。點一下打開、再點一次關掉，不在「篩選」面板裡
 function initQuickFilters() {
-  ['eventsTimeFilterPill', 'eventsMachineFilterPill'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) quickPillRefs[id] = el;
-  });
   const ongoingPill = document.getElementById('eventsTimeFilterPill');
   const machinePill = document.getElementById('eventsMachineFilterPill');
   
@@ -591,8 +554,8 @@ function initQuickFilters() {
 }
 
 function renderQuickFilters() {
-  const ongoingPill = quickPill('eventsTimeFilterPill');
-  const machinePill = quickPill('eventsMachineFilterPill');
+  const ongoingPill = document.getElementById('eventsTimeFilterPill');
+  const machinePill = document.getElementById('eventsMachineFilterPill');
   
   if (ongoingPill) {
     ongoingPill.classList.toggle('active', eventsTimeFilter.ongoingOnly);
@@ -604,37 +567,12 @@ function renderQuickFilters() {
   }
 }
 
-// 把靜態 HTML 裡的兩顆快速篩選 pill（#eventsTimeFilterPill／#eventsMachineFilterPill）
-// 搬進 #eventsFilterBar，插在篩選 pill（filterWidget 畫的 .filter-scroll）跟排序按鈕
-// （sortWidget 動態 append 的 .sort-group）中間；因為 sortWidget.render() 是把
-// .sort-group 直接 append 到 #eventsFilterBar 尾端，所以這裡要在 sortWidget.render()
-// 之前呼叫，讓這兩顆先卡位（此時 .sort-group 還不存在，直接 appendChild 到尾端＝
-// pills 後面），sortWidget 再把 .sort-group append 上去就會排在最後。
-// filterWidget.render() 之後也要重新呼叫一次：它會清空 #eventsFilterBar 整個 innerHTML
-// 重畫 pill，把之前搬進來的這兩顆一併清掉，需要再搬一次。
-// 兩顆各自是 .filter-scroll 的獨立子元素（沒有额外的 .quick-filter-group wrapper），
-// 這樣才能吃到 .filter-scroll 的 gap:12px，跟類型/作品/縣市 pill 間距一致。
-function positionQuickFilterGroup() {
-  const ongoingPill = quickPill('eventsTimeFilterPill');
-  const machinePill = quickPill('eventsMachineFilterPill');
-  if (!ongoingPill && !machinePill) return;
-  const bar = document.getElementById('eventsFilterBar');
-  if (!bar) return;
-  // 一定要搬進 .filter-scroll 裡面，跟類型/作品/縣市 pill 同一個可橫向捲動
-  // 的容器，手機版（<=991px）才能跟著一起左右滑動；放在 .filter-scroll
-  // 外面（例如直接塞進 #eventsFilterBar 當 .sort-group 的 sibling）寬度
-  // 不夠時會把整排擠出畫面，這是實測回報過的 bug，之後不要改回去。
-  const scrollEl = bar.querySelector('.filter-scroll');
-  const target = scrollEl || bar;
-  if (ongoingPill) target.appendChild(ongoingPill);
-  if (machinePill) target.appendChild(machinePill);
-}
-
 function renderAll() {
   if (eventsLoaded) document.documentElement.classList.add('data-ready'); // 活動數這時才顯示（見 style.css .count-badge）
   syncEventsCount();
   if (state.view === 'collage') renderEventsCollage();
   else renderEventsCalendar();
+  search.refresh();
 }
 
 function groupDistanceKm(group, userCoords) {
@@ -645,14 +583,18 @@ function groupDistanceKm(group, userCoords) {
   return dists.length ? Math.min(...dists) : Infinity;
 }
 
+// 選「離我最近」時，卡片上顯示離使用者多遠；多個地點算最近的那個
+function distanceChipHtml(group) {
+  if (sortWidget.getState() !== 'distance_asc') return '';
+  const km = groupDistanceKm(group, sortWidget.getUserCoords());
+  return Number.isFinite(km) ? `<span class="distance-chip">${formatKm(km)}</span>` : '';
+}
+
 // v35.1：比照首頁（見 CLAUDE.md「排序系統」v35.1 條目）拿掉 end_date_desc、新增 start_date_asc。
 // `today` 由呼叫端（collageGroups()）傳入，這裡不重算，避免 ongoing/ended 分組跟排序方向
 // 用兩份「今天」算出來的結果在極端情況下（跨過午夜）對不起來
 function compareGroupsBySort(a, b, sortKey, userCoords, today) {
-  if (sortKey === 'distance_asc' || sortKey === 'distance_desc') {
-    const dir = sortKey === 'distance_desc' ? -1 : 1;
-    return (groupDistanceKm(a, userCoords) - groupDistanceKm(b, userCoords)) * dir;
-  }
+  if (sortKey === 'distance_asc') return groupDistanceKm(a, userCoords) - groupDistanceKm(b, userCoords);
   if (sortKey === 'start_date_asc') {
     // 已開始（start <= today）優先權高於尚未開始（start > today）；
     // 已開始的組內依開始日新到舊（離今天最近排最前），尚未開始的組內依開始日由近到遠
@@ -684,12 +626,6 @@ function collageGroups() {
   return [...ongoing, ...ended];
 }
 
-function isGroupEnded(group) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return group.end < today;
-}
-
 function collageCardHtml(group, priority = false) {
 
   const ended = isGroupEnded(group);
@@ -712,6 +648,7 @@ function collageCardHtml(group, priority = false) {
           <span class="type-badge" style="background:var(--fill-white);border:1px solid ${color};color:${color}">${group.category}</span>
           ${multi ? `<span class="events-multi-pill"><svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M455.5-123.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-388q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> ${group.locations.length} 地點</span>` : ''}
           ${machineTypeBadgesHtml(group)}
+          ${distanceChipHtml(group)}
         </div>
         ${ended ? `<span class="ending-badge ended-badge">已結束</span>` : (badge ? `<span class="ending-badge">${badge}</span>` : '')}
       </div>
@@ -735,7 +672,7 @@ function collageEmptyHtml(kind) {
     return `<div class="empty-state load-error"><p>❌ 活動資料載入失敗</p><small>請確認網路連線，或稍後再試</small><button type="button" class="load-retry-btn">重新載入</button></div>`;
   }
   if (!eventsLoaded) return kind === 'list' ? LIST_SKELETON_HTML : COLLAGE_SKELETON_HTML;
-  return `<div class="empty-state">找不到符合篩選條件的活動 இдஇ</div>`;
+  return search.emptyStateHtml();
 }
 
 // v?? 追加：.collage-card 補上 min-width: 330px（events.css）之後，原本純靠螢幕寬度分段的固定斷點
@@ -895,6 +832,7 @@ function locCardTopHtml(group, { ended, badge }) {
             <div class="type-badge" style="background:var(--fill-white);border:1px solid ${color};color:${color}">${group.category}</div>
             ${multi ? `<span class="events-multi-pill"><svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M455.5-123.5Q444-128 433-137q-40-35-86.5-82T260-320q-40-54-66-112.5T168-549q0-134 89-224.5T480-864q133 0 222.5 90.5T792-549q0 58-26.5 117t-66 113q-39.5 54-86 100.5T527-137q-11 9-22.5 13.5T480-119q-13 0-24.5-4.5ZM480-388q62-56 88-81t41-44q14-17 20.5-35.5T636-587q0-35-25.5-60.5T550-673q-21 0-40 9t-30 23q-12-14-30.5-23t-39.5-9q-35 0-60.5 25.5T324-587q0 19 6.5 36t20.5 36q16 21 44 48.5t85 78.5Z"/></svg> ${group.locations.length} 地點</span>` : ''}
             ${machineTypeBadgesHtml(group)}
+            ${distanceChipHtml(group)}
           </div>
           ${ended ? `<div class="ending-badge ended-badge">已結束</div>` : (badge ? `<div class="ending-badge">${badge}</div>` : '')}
         </div>
@@ -1009,8 +947,8 @@ function setView(view, { auto = false } = {}) {
   // 「今日活動」只在總覽（拼貼）檢視顯示；月曆檢視按日期瀏覽，這個篩選在
   // 該檢視下語意重複，比照 .sort-group 用 hidden 隱藏。「有抽卡 / 相卡機」
   // 兩個檢視都要顯示，不受這條影響。狀態本身不會被清掉，見 visibleEvents()
-  // 篩選鏈裡 state.view === 'calendar' 的繞過判斷。
-  const timeFilterPillEl = quickPill('eventsTimeFilterPill');
+  // 檢查 state.view === 'calendar' 的地方（matchEvent()）。
+  const timeFilterPillEl = document.getElementById('eventsTimeFilterPill');
   if (timeFilterPillEl) timeFilterPillEl.hidden = view !== 'collage';
   applyCollageContainers();
   renderAll();
@@ -1038,56 +976,34 @@ function setCollageLayout(layout, { auto = false } = {}) {
   if (!auto) gtag('event', 'events_collage_layout_switch', { layout, device: getDeviceType() });
 }
 
-function ipOptions() {
-  // 一個活動可能有多個 IP（characters 陣列），選項要攤平全部活動的所有 IP 再去重，
-  // 而不是只拿每個活動的第一個（character），不然篩選清單會漏掉沒排在第一位的 IP
-  const uniq = [...new Set(allEvents.flatMap((ev) => ev.characters || []))];
-  uniq.sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  return uniq;
-}
-
-const filterWidget = createFilterWidget({
-  config: [
-    { key: 'category', label: '類型' },
-    {
-      // key 沿用 'ip'（GA filter_type 等既有分析參數值不變），只改顯示文字，比照首頁 filters.js
-      key: 'ip',
-      label: '作品',
-      panelHint: '依「數字 → 筆畫 → 英文」排序',
-      sheetHint: '依「數字 → 筆畫 → 英文」排序，可滑動尋找',
+// 搜尋和篩選（共用面板，見 search.js）
+const search = createEventsSearch({
+  filterState: eventsFilterState,
+  quick: {
+    ongoing: () => eventsTimeFilter.ongoingOnly && state.view !== 'calendar',
+    machine: () => eventsMachineFilter.onlyWithMachines,
+    clear: (key) => {
+      if (key === 'ongoing') eventsTimeFilter.ongoingOnly = false;
+      if (key === 'machine') eventsMachineFilter.onlyWithMachines = false;
+      renderQuickFilters();
     },
-    { key: 'city', label: '縣市' },
-  ],
-  getOptions: (key) => {
-    if (key === 'city') return TW_CITY_ORDER;
-    if (key === 'ip') return ipOptions();
-    return EVENT_CATEGORIES.map((c) => c.label);
   },
-  state: eventsFilterState,
-  barEl: document.getElementById('eventsFilterBar'),
-  sheetOverlayId: 'eventsFilterSheetOverlay',
-  sheetId: 'eventsFilterSheet',
-  sheetTitleId: 'eventsFilterSheetTitle',
-  sheetHintId: 'eventsFilterSheetHint',
-  sheetOptionsId: 'eventsFilterSheetOptions',
-  sheetCloseId: 'eventsFilterSheetClose',
+  matchEvent,
+  count: countEvents,
+  buildGroups,
+  getKeyword: () => eventsSearchKeyword,
+  setKeyword: setEventsSearchKeyword,
+  apply: applyEventsSearch,
+  closeSort: () => { sortWidget.closeDesktopPanel(); sortWidget.closeMobileSheet(); },
   isMobileLayout: isMobileFilterLayout,
-  onChange: () => { renderAll(); eventsSyncSearchUrl(); trackEventsFilterResult(); }, // 篩選 pill 變動也要同步進網址列，見 eventsSyncSearchUrl()
-  gaPrefix: 'events_filter',
-
-  onTogglePanel: () => sortWidget.closeDesktopPanel(),
-  onOpenSheet: () => sortWidget.closeMobileSheet(),
-  onOutsideClose: () => sortWidget.closeDesktopPanel('outside_click'),
-  onResizeClose: () => sortWidget.closeDesktopPanel(),
 });
 
 // v35.1：比照首頁排序調整（見 CLAUDE.md「排序系統」v35.1 條目），拿掉 end_date_desc、
 // 新增 start_date_asc；理由跟規則兩邊共用，不再各自重複一次說明
 const EVENTS_SORT_OPTIONS = [
-  { key: 'end_date_asc', label1: '結束日', label2: '近到遠', text: '結束日：近到遠' },
-  { key: 'start_date_asc', label1: '開始日', label2: '近到遠', text: '開始日：近到遠' },
-  { key: 'distance_asc', label1: '距離', label2: '近到遠', text: '距離：近到遠', isDistance: true },
-  { key: 'distance_desc', label1: '距離', label2: '遠到近', text: '距離：遠到近', isDistance: true },
+  { key: 'end_date_asc', text: '快結束' },
+  { key: 'start_date_asc', text: '最新開始' },
+  { key: 'distance_asc', text: '離我最近', isDistance: true },
 ];
 
 const sortWidget = createSortWidget({
@@ -1098,12 +1014,10 @@ const sortWidget = createSortWidget({
   sheetHintId: 'eventsSortSheetHint',
   sheetOptionsId: 'eventsSortSheetOptions',
   sheetCloseId: 'eventsSortSheetClose',
-  isMobileLayout: isMobileFilterLayout,
   gaPrefix: 'events_sort',
-  onTogglePanel: () => filterWidget.closeDesktopPanels(),
-  onOpenSheet: () => filterWidget.closeMobileSheet(true),
-  onOutsideClose: () => filterWidget.closeDesktopPanels(),
-  onResizeClose: () => filterWidget.closeDesktopPanels(true),
+  // 打開排序時關掉搜尋面板；反過來在上面的 closeSort
+  onTogglePanel: () => search.close(),
+  onOpenSheet: () => search.close(),
   onChange: () => renderAll(),
 });
 
@@ -1268,8 +1182,8 @@ document.addEventListener('click', (e) => {
 const eventLightbox = createLightbox('eventLightbox', 'eventLightboxImg');
 function openEventLightbox(src) {
   eventLightbox.open(src);
-  // GA: events_lightbox_open（event_id 取目前開著的活動詳情對應的 group，沒有就是 null）
-  const group = state.selectedGroupKey ? findGroupByKey(state.selectedGroupKey) : null;
+  // GA: events_lightbox_open（event_id 取目前開著的活動詳情；用 ?event= 連結打開的也算）
+  const group = openModalState?.group;
   gtag('event', 'events_lightbox_open', {
     event_id: group ? group.locations.map((l) => l.id).join('+') : null,
     device: getDeviceType(),
@@ -1624,8 +1538,8 @@ function trackEventsSearch(kw) {
 // 檢視，一有變動就同步寫回網址列（history.replaceState，不新增瀏覽紀錄、不觸發真正的頁面
 // 跳轉），使用者不用另外點分享按鈕，直接複製網址列就是當下這個搜尋結果的連結，比照首頁
 // main.js 的 syncSearchUrl()。
-// 只從搜尋框輸入／篩選 pill 變動呼叫（setEventsSearchKeyword()／filterWidget 的
-// onChange），刻意不放進 setView()／setCollageLayout()：跟首頁同樣的理由，
+// 只從 applyEventsSearch()（搜尋、篩選變動）和切換檢視的按鈕呼叫，
+// 刻意不放進 setView()／setCollageLayout()：跟首頁同樣的理由，
 // initEventsPage() 裡 ?event= 深連結／?q= 搜尋結果分享連結的還原要先跑完，這裡才能
 // 安全地覆寫網址列，不然會在參數還沒被讀取前就把它洗掉。
 function eventsSyncSearchUrl() {
@@ -1644,12 +1558,24 @@ function eventsSyncSearchUrl() {
   history.replaceState(null, '', newUrl);
 }
 
-function setEventsSearchKeyword(value) {
+// 寫入搜尋字：桌機、手機兩個搜尋框和清除鈕一起更新。typing：使用者正在打字，記 GA 並套用
+function setEventsSearchKeyword(value, { typing = false } = {}) {
   eventsSearchKeyword = value;
-  document.getElementById('eventsSearchInput').value = value;
-  document.getElementById('eventsSearchInputMobile').value = value;
+  // 值一樣就不要再寫一次，注音選字中會被打斷
+  ['eventsSearchInput', 'eventsSearchInputMobile'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (input.value !== value) input.value = value;
+  });
   document.getElementById('eventsClearSearch').style.display = value ? 'block' : 'none';
   document.getElementById('eventsClearSearchMobile').style.display = value ? 'block' : 'none';
+  if (typing) {
+    trackEventsSearch(value.trim().toLowerCase());
+    applyEventsSearch();
+  }
+}
+
+// 搜尋或篩選條件改變後重新套用
+function applyEventsSearch() {
   renderAll();
   eventsSyncSearchUrl(); // 網址列即時反映目前的搜尋/篩選狀態，複製網址列就等於分享這個結果
   trackEventsFilterResult();
@@ -1661,7 +1587,8 @@ function setEventsSearchKeyword(value) {
 // 點作品標籤會留在地圖、不會被推去列表 view 的邏輯。
 function filterEventsByCharacter(character, eventId, source) {
   closeEventDetailModal(null, 'character_tag');
-  setEventsSearchKeyword(character); // 內部已經會 renderAll() + eventsSyncSearchUrl()
+  setEventsSearchKeyword(character);
+  applyEventsSearch();
   // GA: character_tag_click（沿用跟 app.html 機台詳情彈窗同一個事件名稱，source 用來分辨觸發頁面/位置）
   gtag('event', 'character_tag_click', {
     character,
@@ -1672,30 +1599,16 @@ function filterEventsByCharacter(character, eventId, source) {
 }
 
 document.getElementById('eventsSearchInput').addEventListener('focus', function () {
+  if (this.dataset.refocus) return; // 按清除或 Esc 後游標自動回來，不算點搜尋框（見 search-panel.js）
   gtag('event', 'search_box_focus', { source: 'events_desktop_toolbar', device: getDeviceType() });
 });
-document.getElementById('eventsSearchInput').addEventListener('input', function () {
-  trackEventsSearch(this.value.trim().toLowerCase());
-  setEventsSearchKeyword(this.value);
-});
+// 手機的輸入框、清除鈕、選字規則都由 search-panel.js 處理
+onTyped(document.getElementById('eventsSearchInput'), (value) => setEventsSearchKeyword(value, { typing: true }));
 
 document.getElementById('eventsSearchInputMobile').addEventListener('focus', function () {
+  if (this.dataset.refocus) return;
   gtag('event', 'search_box_focus', { source: 'events_mobile_toolbar', device: getDeviceType() });
 });
-document.getElementById('eventsSearchInputMobile').addEventListener('input', function () {
-  trackEventsSearch(this.value.trim().toLowerCase());
-  setEventsSearchKeyword(this.value);
-});
-
-document.getElementById('eventsClearSearch').addEventListener('click', function () {
-  setEventsSearchKeyword('');
-  gtag('event', 'search_clear', { source: 'events_desktop_toolbar', device: getDeviceType() });
-});
-document.getElementById('eventsClearSearchMobile').addEventListener('click', function () {
-  setEventsSearchKeyword('');
-  gtag('event', 'search_clear', { source: 'events_mobile_toolbar', device: getDeviceType() });
-});
-
 // GA: report_click（活動頁的回報表單連結，桌機／手機各一；首頁版在 main.js，這頁不載入 main.js）
 document.querySelectorAll('.report-link').forEach((link) => {
   link.addEventListener('click', () => {
@@ -1729,8 +1642,6 @@ document.querySelectorAll('.report-link').forEach((link) => {
   await loadEvents();
   // GA: data_load_error（使用者看到「活動資料載入失敗」；loadEvents() 失敗不會 throw，只能看旗標）
   if (eventsLoadFailed) gtag('event', 'data_load_error', { source: 'events_page', device: getDeviceType() });
-  filterWidget.render();
-  positionQuickFilterGroup();
   sortWidget.render(document.getElementById('eventsFilterBar'));
   updateCollageLayoutBtns();
   renderAll();
@@ -1794,24 +1705,12 @@ document.querySelectorAll('.report-link').forEach((link) => {
     const urlLayout = eventUrlParams.get('layout');
     const dayParam = eventUrlParams.get('day');
     if (q || hasFilterParams || urlView === 'calendar' || urlLayout === 'list' || dayParam) {
-      // 直接寫欄位/state，不呼叫 setEventsSearchKeyword()：那個函式會順便呼叫
-      // eventsSyncSearchUrl() 把網址列洗回去，這裡篩選/view 都還沒還原完，太早同步
-      // 會把 category/ip/city/view 參數蓋掉。
-      if (q) {
-        eventsSearchKeyword = q;
-        document.getElementById('eventsSearchInput').value = q;
-        document.getElementById('eventsSearchInputMobile').value = q;
-        document.getElementById('eventsClearSearch').style.display = 'block';
-        document.getElementById('eventsClearSearchMobile').style.display = 'block';
-      }
+      // 先把 state 全部還原再畫，還原途中不能同步網址列，不然還沒讀的參數會被蓋掉
+      if (q) setEventsSearchKeyword(q);
       restoreFilterKeys.forEach((key) => {
         const val = eventUrlParams.get(key);
         if (val) eventsFilterState[key] = val.split(',').filter(Boolean);
       });
-      filterWidget.render(); // 依還原後的 eventsFilterState 重新畫 pill 選中狀態
-      positionQuickFilterGroup();
-      // filterWidget.render() 會清空整個 #eventsFilterBar，連排序鈕（.sort-group）一起刪掉，要補畫
-      sortWidget.render(document.getElementById('eventsFilterBar'));
       renderQuickFilters();
       if (urlView === 'calendar') setView('calendar', { auto: true });
       if (urlLayout === 'list') setCollageLayout('list', { auto: true });
@@ -1836,6 +1735,10 @@ document.querySelectorAll('.report-link').forEach((link) => {
         view: urlView === 'calendar' ? 'calendar' : 'collage',
         device: getDeviceType(),
       });
+      // 從內頁或 404 搜尋會走到這裡：同首頁，打開後的結果（含 0 筆）也要記。「抽卡 / 相卡機」要等機台資料到了才算得準
+      if (!eventsLoadFailed) {
+        (eventsMachineFilter.onlyWithMachines ? loadMachines().catch(() => []) : Promise.resolve()).then(trackEventsFilterResult);
+      }
     }
     restoreReturnPosition();
   }
